@@ -18,7 +18,8 @@ func load_file(path := PATH) -> void:
 		var t := BoardTileData.new()
 		t.id = int(d["id"])
 		t.type = d["type"]
-		t.pos = Vector2(d["pos"][0], d["pos"][1])
+		t.pos = Vector3(d["pos"][0], d["pos"][1], d["pos"][2])
+		t.to = int(d.get("to", -1))
 		for n: float in d["next"]:
 			t.next.append(int(n))
 		t.prompt = d.get("prompt", "")
