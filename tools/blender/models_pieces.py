@@ -890,7 +890,8 @@ def tile_yeti():
     tile("Teal", "White", move(paw, (0, 0, 0.50), (-0.28, 0, 0)))
 
 
-WEDGES = ("Red", "Green", "Gold", "Blue")
+# one colour per wedge, clockwise from the top: +3, present, jackpot, others back, back 2, two presents, all forward, overtake
+WEDGES = ["CandyRed", "Green", "GumYellow", "Purple", "Coal", "Teal", "Blue", "GumOrange"]
 
 
 @asset("dynamic")
@@ -1124,7 +1125,7 @@ def wheel():
         if c.z < 0.09:
             return "Wood"
         clock = math.degrees(math.atan2(c.x, c.y)) % 360
-        return WEDGES[int((clock + 22.5) // 45) % 4]
+        return WEDGES[int((clock + 22.5) // 45) % 8]
     dab(face, wedge)
     parts = [face]
     rim = lathe("Gold", [(1.66, -0.08), (2.0, -0.08), (2.0, 0.12), (1.95, 0.17), (1.71, 0.17), (1.66, 0.12)], segs=segs)
