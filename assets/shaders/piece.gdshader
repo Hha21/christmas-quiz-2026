@@ -13,6 +13,7 @@ instance uniform float studio = 0.0; // 1 lights it like a photo studio, for thi
 varying vec3 light;
 varying float warm;
 varying float grain;
+const vec3 KEY = vec3(-0.433, 0.722, 0.577); // the studio lamp, over the viewer's left shoulder
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -25,7 +26,7 @@ void vertex() {
 	vec3 lamp = baked_lamps(uv, 2.0) * (0.85 - 0.25 * n.y) + vec3(0.30, 0.20, 0.11) * (0.6 + 0.4 * n.z);
 	light = sky + lamp * warm;
 	vec3 v = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
-	light = mix(light, vec3(0.16, 0.18, 0.26) + vec3(0.92, 0.84, 0.74) * max(dot(v, normalize(vec3(-0.45, 0.75, 0.6))), 0.0), studio);
+	light = mix(light, vec3(0.16, 0.18, 0.26) + vec3(0.92, 0.84, 0.74) * max(dot(v, KEY), 0.0), studio);
 	warm = max(warm, studio);
 }
 
@@ -42,8 +43,11 @@ void fragment() {
 		SPECULAR = mix(0.2, 0.6, shine);
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 		EMISSION = base * light + surroundings(r, clamp(warm, 0.0, 1.0)) * (0.10 + 0.9 * edge) * shine;
+		float gleam = pow(clamp(dot(normalize(reflect(-VIEW, NORMAL)), KEY), 0.0, 1.0), mix(9.0, 46.0, shine));
+		EMISSION += (base * 0.6 + 0.4) * vec3(1.0, 0.90, 0.74) * gleam * shine * studio;
 		EMISSION += (sky_tint * 0.55 + vec3(0.20, 0.13, 0.06) * warm) * edge * 0.45; // a soft rim, so figures stand out
 	}
+	EMISSION = min(max(EMISSION, vec3(0.0)), vec3(8.0)); // a broken normal must not turn into a blinding dot
 	EMISSION = mix(EMISSION, flash.rgb * 1.4, flash.a);
 	ALBEDO = mix(ALBEDO, vec3(0.0), flash.a);
 }

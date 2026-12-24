@@ -10,12 +10,14 @@ varying vec3 light;
 varying float warm;
 varying flat float kind; // 0 matte, 1 satin, 2 shiny, 3 steady glow, 4 twinkling bulb
 varying flat float phase;
+varying float near; // big glowing shapes would dazzle in a close-up
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	kind = floor(CUSTOM0.a * 255.0 / 40.0 + 0.5);
 	phase = CUSTOM1.a;
 	warm = lamps_on(world);
+	near = mix(0.42, 1.0, smoothstep(7.0, 30.0, distance(world, CAMERA_POSITION_WORLD)));
 	light = CUSTOM0.rgb * CUSTOM0.rgb * SKY_SCALE * sky_tint + CUSTOM1.rgb * CUSTOM1.rgb * LAMP_SCALE * warm;
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
 	if (kind > 3.5) {
@@ -35,7 +37,7 @@ void fragment() {
 		}
 		ALBEDO = vec3(0.02);
 		ROUGHNESS = 0.4;
-		EMISSION = COLOR.rgb * mix(0.05, glow * beat, clamp(warm, 0.0, 1.0)) + COLOR.rgb * max(warm - 1.0, 0.0) * 2.0;
+		EMISSION = COLOR.rgb * mix(0.05, glow * beat * near, clamp(warm, 0.0, 1.0)) + COLOR.rgb * max(warm - 1.0, 0.0) * 2.0;
 	} else {
 		ALBEDO = COLOR.rgb;
 		float shine = kind > 1.5 ? 1.0 : (kind > 0.5 ? 0.35 : 0.0);
@@ -46,4 +48,5 @@ void fragment() {
 		float seen = clamp(dot(light, vec3(0.5)), 0.0, 1.0);
 		EMISSION = ALBEDO * light + surroundings(r, clamp(warm, 0.0, 1.0)) * (0.10 + 0.9 * edge) * shine * (0.25 + seen);
 	}
+	EMISSION = min(max(EMISSION, vec3(0.0)), vec3(8.0)); // a broken normal must not turn into a blinding dot
 }
