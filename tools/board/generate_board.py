@@ -7,8 +7,8 @@ import json
 import math
 import os
 
-SPACING = 2.2          # distance between tiles
-HALF_WIDTH = 11.0      # the straight rows run from -HALF_WIDTH to +HALF_WIDTH
+SPACING = 2.45         # distance between tiles
+HALF_WIDTH = 12.5      # the straight rows run from -HALF_WIDTH to +HALF_WIDTH
 ROWS = [9.0, 3.5, -2.0, -7.5]
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "data", "board.json")
 
@@ -28,7 +28,7 @@ def trail():
     pts = []
     for i, z in enumerate(ROWS):
         d = 1 if i % 2 == 0 else -1
-        end = 1.5 * d if i == len(ROWS) - 1 else HALF_WIDTH * d
+        end = 0.0 if i == len(ROWS) - 1 else HALF_WIDTH * d
         pts += [(-HALF_WIDTH * d + (end + HALF_WIDTH * d) * t / 100, z) for t in range(101)]
         if i < len(ROWS) - 1:
             r = (z - ROWS[i + 1]) / 2
@@ -64,7 +64,7 @@ def main():
         b = a + len(j["tiles"]) + 4
         (ax, az), (bx, bz) = main_pts[a], main_pts[b]
         # Bow the cut inwards so its tiles stay clear of the main trail.
-        curve = [(ax + (bx - ax) * t - side * 2.1 * math.sin(math.pi * t), az + (bz - az) * t)
+        curve = [(ax + (bx - ax) * t - side * 2.2 * math.sin(math.pi * t) ** 1.6, az + (bz - az) * t)
                  for t in (k / 80 for k in range(81))]
         cut = resample(curve, count=len(j["tiles"]) + 1)[1:-1]
         first = len(tiles)
