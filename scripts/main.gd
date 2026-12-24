@@ -2,22 +2,46 @@ extends Node
 ## Entry point. Test options (after a "--" on the command line):
 ##   --quick        play a whole match by itself, then quit
 ##   --shots=DIR    check the controls, save a screenshot of each screen to DIR, then quit
-##   --part=N       with --shots, run only part 1, 2 or 3 (so the parts can run side by side)
+##   --part=N       with --shots, run only one part, so the parts can run side by side
+##   --acts=A,B     film the named events as contact sheets (see tests/acts.gd), then quit
+
 
 func _ready() -> void:
+	var stage := Stage.new()
+	stage.name = "Stage"
+	add_child(stage)
+	var hud := Hud.new()
+	hud.name = "Hud"
+	hud.stage = stage
+	add_child(hud)
+	var folder := ""
+	var part := 0
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--quick":
 			_quick()
 		elif arg.begins_with("--shots="):
-			var tour: Node = load("res://tests/screenshots.gd").new()
-			tour.set("folder", arg.trim_prefix("--shots="))
-			for other in OS.get_cmdline_user_args():
-				if other.begins_with("--part="):
-					tour.set("part", int(other.trim_prefix("--part=")))
-			add_child(tour)
+			folder = arg.trim_prefix("--shots=")
+		elif arg.begins_with("--part="):
+			part = int(arg.trim_prefix("--part="))
+		elif arg.begins_with("--acts="):
+			_add_test("acts", {"names": arg.trim_prefix("--acts=").split(",")})
+	if folder:
+		_add_test("screenshots", {"folder": folder, "part": part})
+
+
+func _add_test(name: String, options: Dictionary) -> void:
+	var script: GDScript = load("res://tests/%s.gd" % name)
+	if script == null or not script.can_instantiate():
+		get_tree().quit(1) # a broken test must not hang
+		return
+	var test: Node = script.new()
+	for key: String in options:
+		test.set(key, options[key])
+	add_child(test)
 
 
 func _quick() -> void:
+	Settings.remember = false
 	var started := Time.get_ticks_msec()
 	GameManager.state_changed.connect(func(s: GameManager.State) -> void:
 		if s == GameManager.State.GAME_OVER:
@@ -28,4 +52,3 @@ func _quick() -> void:
 			get_tree().quit())
 	GameManager.bank.remember_used = false
 	GameManager.set_quick_test(true)
-	Engine.time_scale = 14.0
