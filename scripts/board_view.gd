@@ -3,8 +3,9 @@ extends Node3D
 ## Draws the mountain, the trail, the tokens and the dice, and animates each round.
 
 const MODELS := "res://assets/models/%s.glb"
-const TILE_SCALE := 0.88
-const TOKEN_SCALE := 0.95
+const TILE_SCALE := 0.98
+const TOKEN_SCALE := 1.7
+const CROWD_SCALE := 1.15
 const HOP_TIME := 0.30
 const TILE_TINTS: Array[Color] = [Color("#fff0d2"), Color("#6f94cf")]
 const EFFECT_TINTS := {"gift": Color("#ff8fa3"), "gust": Color("#a9e4ec")}
@@ -46,10 +47,10 @@ func tile_point(id: int) -> Vector3:
 func _build_light() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#132a52")
+	env.background_color = Color("#0f2348")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#8fb0e8")
-	env.ambient_light_energy = 0.62
+	env.ambient_light_color = Color("#b3c5ea")
+	env.ambient_light_energy = 0.42
 	env.fog_enabled = true
 	env.fog_light_color = Color("#1d3a6b")
 	env.fog_density = 0.006
@@ -59,14 +60,14 @@ func _build_light() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-52, -38, 0)
 	moon.light_color = Color("#ffe9cf")
-	moon.light_energy = 0.95
+	moon.light_energy = 0.62
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 60.0
 	add_child(moon)
 	_camera = Camera3D.new()
-	_camera.fov = 38.0
+	_camera.fov = 39.5
 	add_child(_camera)
-	_camera.look_at_from_position(Vector3(0, 25.5, 28.5), Vector3(0, 1.2, 1.9))
+	_camera.look_at_from_position(Vector3(0, 25.0, 28.0), Vector3(0, 1.2, 1.9))
 
 
 func _build_ground() -> void:
@@ -86,7 +87,7 @@ func _build_ground() -> void:
 	st.generate_normals()
 	var ground := MeshInstance3D.new()
 	ground.mesh = st.commit()
-	ground.material_override = _flat(Color("#cfe0f7"), 0.95)
+	ground.material_override = _flat(Color("#8ba4cd"), 0.95)
 	add_child(ground)
 
 
@@ -112,7 +113,31 @@ func _spawn(model: String, at: Vector3, size := 1.0, turn := 0.0, tint: Variant 
 	return n
 
 
+## Flat strips between tiles, so the route and its forks are easy to follow.
+func _build_path() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for t: BoardTileData in GameManager.graph.tiles.values():
+		for n in t.next:
+			var a := tile_point(t.id) - Vector3(0, 0.10, 0)
+			var b := tile_point(n) - Vector3(0, 0.10, 0)
+			var side := (b - a).cross(Vector3.UP).normalized() * 0.26
+			for v: Vector3 in [a - side, a + side, b + side, a - side, b + side, b - side]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(v)
+	var path := MeshInstance3D.new()
+	path.mesh = st.commit()
+	var m := _flat(Color("#f3dcab"), 0.9)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	path.material_override = m
+	path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(path)
+
+
 func _build_tiles() -> void:
+	_build_path()
 	var graph := GameManager.graph
 	for t: BoardTileData in graph.tiles.values():
 		var at := tile_point(t.id)
@@ -147,9 +172,9 @@ func _build_scenery() -> void:
 			break
 		var p := Vector2(rng.randf_range(-19, 19), rng.randf_range(-15, 10.5))
 		# Keep clear of the trail and of the workshop.
-		if p.distance_to(GameManager.graph.tiles[GameManager.graph.finish_id].pos) < 3.6:
+		if p.distance_to(GameManager.graph.tiles[GameManager.graph.finish_id].pos) < 3.8:
 			continue
-		if spots.any(func(s: Vector2) -> bool: return s.distance_to(p) < 1.75):
+		if spots.any(func(s: Vector2) -> bool: return s.distance_to(p) < 1.95):
 			continue
 		spots.append(p)
 		placed += 1
@@ -203,7 +228,7 @@ func _slot(team: int, sharing: int, order: int) -> Vector3:
 	if sharing <= 1:
 		return Vector3(0, 0.05, 0)
 	var a := TAU * order / sharing + (0.0 if sharing == 2 else -PI / 2)
-	var r := 0.40 if sharing == 2 else 0.52
+	var r := 0.54 if sharing == 2 else 0.70
 	return Vector3(cos(a) * r, 0.05, sin(a) * r)
 
 
@@ -216,7 +241,7 @@ func _settle(animate := true) -> void:
 		for k in here.size():
 			var token := _tokens[here[k]]
 			var to := tile_point(id) + _slot(here[k], here.size(), k)
-			var size := Vector3.ONE * (TOKEN_SCALE if here.size() < 3 else TOKEN_SCALE * 0.8)
+			var size := Vector3.ONE * (TOKEN_SCALE if here.size() < 3 else CROWD_SCALE)
 			if animate:
 				var tw := create_tween().set_parallel()
 				tw.tween_property(token, "position", to, 0.25).set_trans(Tween.TRANS_SINE)
@@ -251,7 +276,8 @@ func _on_move_started(plans: Array[MatchRules.MovePlan]) -> void:
 	for p in plans:
 		for k in p.dice.size():
 			_throw_die(p.team, k, p.dice.size(), p.dice[k])
-	await get_tree().create_timer(1.5, true, false, false).timeout
+	await get_tree().create_timer(2.0, true, false, false).timeout
+	_put_dice_away()
 	var longest := 0.1
 	for p in plans:
 		if p.path:
@@ -289,19 +315,29 @@ static func face_rotation(value: int) -> Vector3:
 func _throw_die(team: int, index: int, count: int, value: int) -> void:
 	var die: Node3D = load(MODELS % "dice").instantiate()
 	_camera.add_child(die)
+	for mi: MeshInstance3D in die.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_dice.append(die)
 	var x := HudLayout.card_center(team).x + (index - (count - 1) / 2.0) * 128.0
 	var spot := _camera.to_local(_camera.project_position(Vector2(x, DICE_Y), 9.0))
 	var size := 0.50
 	die.scale = Vector3.ONE * size
 	die.position = spot + Vector3(randf_range(-0.4, 0.4), 3.4, 0)
-	var land := Basis.from_euler(Vector3(0.20, -0.22, 0.0)) * Basis.from_euler(face_rotation(value))
+	# Square the die up to the camera, or dice near the screen edge look skewed.
+	var land := Basis.looking_at(spot) * Basis.from_euler(Vector3(0.22, -0.24, 0.0)) * Basis.from_euler(face_rotation(value))
 	var spin := Vector3(randf_range(7, 11), randf_range(5, 9), randf_range(-3, 3))
 	var tw := create_tween().set_parallel()
 	tw.tween_property(die, "position", spot, 0.95).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT).set_delay(team * 0.05)
 	tw.tween_method(func(t: float) -> void:
 		die.basis = (land * Basis.from_euler(spin * (1.0 - t))).scaled(Vector3.ONE * size), 0.0, 1.0, 1.1) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _put_dice_away() -> void:
+	for d in _dice:
+		var tw := create_tween()
+		tw.tween_property(d, "position:y", d.position.y - 2.5, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tw.tween_callback(d.hide)
 
 
 func _clear_dice() -> void:
