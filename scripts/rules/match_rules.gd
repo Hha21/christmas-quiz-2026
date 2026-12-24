@@ -35,8 +35,12 @@ static func dice_count(final_round: bool, news: String) -> int:
 	return 2 if final_round or news == "aurora" else 1
 
 
-static func most_steps(t: TeamState, was_correct: bool, final_round: bool, news: String) -> int:
-	return 6 * dice_count(final_round, news) + streak_bonus(t.streak) + maxi(t.boost, 0) + 2 + TAILWIND if was_correct else 2 + TAILWIND
+## The furthest a team could get this round, so the host is only asked about forks that matter.
+static func most_steps(t: TeamState, was_correct: bool, final_round: bool, news: String, tailwind: bool) -> int:
+	if not was_correct:
+		return 0 if news == "hijack" else WRONG_STEP + int(news == "power_cut") + int(tailwind)
+	var extra: int = {"hijack": 2, "power_cut": 1, "blizzard": -2}.get(news, 0)
+	return 6 * dice_count(final_round, news) + streak_bonus(t.streak) + t.boost + extra + (TAILWIND if tailwind else 0)
 
 
 ## Which teams are far enough behind for a tailwind. Work this out before anybody moves.

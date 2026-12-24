@@ -360,7 +360,8 @@ func _leave_reveal() -> void:
 
 func junction_for(team: int) -> int:
 	var t := teams[team]
-	return graph.junction_ahead(t.tile, MatchRules.most_steps(t, _was_correct(t), is_final_round(), news), t.routes)
+	var windy := MatchRules.tailwinds(graph, teams)[team]
+	return graph.junction_ahead(t.tile, MatchRules.most_steps(t, _was_correct(t), is_final_round(), news, windy), t.routes)
 
 
 func route_pick(team: int) -> int:
@@ -433,12 +434,13 @@ func _start_beat(kind: String, team: int) -> void:
 		_resolve()
 
 
-## Leaves out dares and jokes this match has already used.
+## Leaves out dares and jokes this match has already used, unless that would leave none.
 func _fresh_words(team: int) -> Dictionary:
 	var fresh := {}
 	for list: String in _words:
-		fresh[list] = _words[list].filter(func(w: Dictionary) -> bool:
+		var unused: Array = _words[list].filter(func(w: Dictionary) -> bool:
 			return _told.get(w.get("text", w.get("ask")), [round_no, team]) == [round_no, team])
+		fresh[list] = unused if unused else _words[list]
 	return fresh
 
 
