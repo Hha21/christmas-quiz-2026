@@ -83,10 +83,6 @@ func _take(cue: String) -> AudioStream:
 	return _stream(files[i])
 
 
-func has_cue(cue: String) -> bool:
-	return _cues.has(cue)
-
-
 func play(cue: String, pitch := 1.0, louder := 0.0) -> void:
 	if not _cues.has(cue):
 		return
