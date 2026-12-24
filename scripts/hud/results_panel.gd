@@ -33,7 +33,7 @@ func open() -> void:
 		UiKit.fit(UiKit.label(table, "", Rect2(286, y + 12, 230, 70), 50, ink, UiKit.DISPLAY), t.name, 50, 26)
 		UiKit.label(table, t.place, Rect2(286, y + 82, 230, 44), 30, ink)
 		UiKit.label(table, "%d right" % t.correct, Rect2(516, y + 14, 210, 66), 42, ink, UiKit.DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
-		UiKit.label(table, TeamCard.to_go(t), Rect2(516, y + 82, 210, 44), 30, ink, null, HORIZONTAL_ALIGNMENT_RIGHT)
+		UiKit.label(table, TeamCard.to_go(t.tile), Rect2(516, y + 82, 210, 44), 30, ink, null, HORIZONTAL_ALIGNMENT_RIGHT)
 	UiKit.button(self, "Play again", Rect2(1090, 912, 470, 100), UiKit.BERRY, Color.WHITE, 48).pressed.connect(GameManager.open_setup)
 	UiKit.button(self, "Quit", Rect2(1580, 912, 280, 100), UiKit.CREAM, UiKit.INK, 48).pressed.connect(get_tree().quit)
 	table.position.x = 1960

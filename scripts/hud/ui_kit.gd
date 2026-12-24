@@ -105,6 +105,15 @@ static func button(parent: Node, text: String, rect: Rect2, bg: Color, fg: Color
 	return b
 
 
+## For the small buttons along the bottom edge, which have no room for padding above and below.
+static func slim(b: Button) -> void:
+	for look: String in ["normal", "hover", "pressed"]:
+		var flat: StyleBoxFlat = b.get_theme_stylebox(look)
+		flat.content_margin_top = 2
+		flat.content_margin_bottom = 2
+	b.size.y = b.custom_minimum_size.y
+
+
 static func icon(parent: Node, token: int, rect: Rect2) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = token_icon(token)

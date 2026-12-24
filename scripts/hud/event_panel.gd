@@ -2,8 +2,6 @@ class_name EventPanel
 extends Control
 ## The card at the top of the screen that says what is happening, and asks the host to choose.
 
-const ICON := 132.0
-
 var _card: Panel
 var _strip: Label
 var _title: Label
@@ -11,7 +9,6 @@ var _text: Label
 var _buttons: Control
 var _clock: Label
 var _spin: Tween
-var _wait_text := ""
 var _left := 0.0
 
 

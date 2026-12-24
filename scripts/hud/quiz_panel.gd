@@ -10,6 +10,7 @@ var _card: Panel
 var _round: Label
 var _category: Label
 var _clock: Label
+var _last_second := 0
 var _bar_back: Panel
 var _bar: Panel
 var _photo: PhotoView
@@ -28,10 +29,10 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_card = UiKit.panel(self, Rect2(), UiKit.box(UiKit.CREAM, 30))
 	_round = UiKit.label(self, "", Rect2(40, 22, 330, 56), 40, UiKit.BERRY, UiKit.DISPLAY)
-	_category = UiKit.label(self, "", Rect2(330, 22, 480, 56), 34, UiKit.MUTED, UiKit.body(900))
-	_bar_back = UiKit.panel(self, Rect2(820, 40, 420, 22), UiKit.box(Color("#e6dcc6"), 11))
-	_bar = UiKit.panel(self, Rect2(820, 40, 420, 22), UiKit.box(UiKit.INK, 11))
-	_clock = UiKit.label(self, "", Rect2(1262, 22, 200, 56), 42, UiKit.INK, UiKit.DISPLAY)
+	_category = UiKit.label(self, "", Rect2(330, 22, 590, 56), 34, UiKit.MUTED, UiKit.body(900))
+	_bar_back = UiKit.panel(self, Rect2(0, 40, 420, 22), UiKit.box(Color("#e6dcc6"), 11))
+	_bar = UiKit.panel(self, Rect2(0, 40, 420, 22), UiKit.box(UiKit.INK, 11))
+	_clock = UiKit.label(self, "", Rect2(0, 22, 200, 56), 42, UiKit.INK, UiKit.DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
 	_photo = PhotoView.new()
 	_photo.position = Vector2(40, 96)
 	_photo.size = Vector2(1000, 648)
@@ -71,9 +72,9 @@ func _on_question() -> void:
 	_place(self, frame)
 	_place(_card, Rect2(Vector2.ZERO, frame.size))
 	_card.add_theme_stylebox_override("panel", UiKit.box(UiKit.CREAM, 30, 12 if GameManager.news == "hijack" else 0, UiKit.PLUM))
-	_bar_back.position.x = w - 964
-	_bar.position.x = w - 964
-	_clock.position.x = w - 522
+	_bar_back.position.x = w - 640
+	_bar.position.x = w - 640
+	_clock.position.x = w - 244
 	_photo.visible = with_photo
 	_credit.visible = with_photo
 	_credit.text = "Photo: " + q.credit
@@ -132,9 +133,13 @@ func _on_timer() -> void:
 	if not on:
 		_photo.reveal = 1.0
 		return
+	var secs := ceili(GameManager.time_left)
+	if secs != _last_second and secs > 0 and secs <= 5:
+		Sfx.play("timer_low")
+	_last_second = secs
 	var left := GameManager.time_left / GameManager.timer_seconds
 	_bar.size.x = maxf(22.0, _bar_back.size.x * left)
 	_bar.add_theme_stylebox_override("panel", UiKit.box(UiKit.BERRY if GameManager.time_left <= 10.0 else UiKit.INK, 11))
-	_clock.text = "%d" % ceili(GameManager.time_left) if GameManager.timer_running else "Paused"
+	_clock.text = "%d" % secs if GameManager.timer_running else "Paused"
 	# The photo finishes pulling back with a third of the time left.
 	_photo.reveal = (1.0 - left) / 0.66

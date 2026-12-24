@@ -3,6 +3,7 @@ extends Control
 ## One team's card on the scoreboard. It never shows a team's answer before the reveal.
 
 var team := 0
+var stage: Stage
 var _bg: Panel
 var _icon: TextureRect
 var _name: Label
@@ -14,8 +15,9 @@ var _gifts: Array[Glyph] = []
 var _shown_gifts := 0
 
 
-func _init(index: int) -> void:
+func _init(index: int, on_stage: Stage) -> void:
 	team = index
+	stage = on_stage
 
 
 func _ready() -> void:
@@ -42,6 +44,9 @@ func _ready() -> void:
 		_gifts.append(g)
 	GameManager.teams_changed.connect(refresh)
 	GameManager.state_changed.connect(func(_s: GameManager.State) -> void: refresh())
+	stage.landed.connect(func(who: int) -> void:
+		if who == team and GameManager.state != GameManager.State.ROLL_AND_MOVE:
+			_status.text = _place_text())
 	refresh()
 
 
@@ -72,7 +77,7 @@ func refresh() -> void:
 		l.add_theme_color_override("font_color", ink)
 	_show_gifts(t.presents)
 	_glyph.kind = ""
-	var text := to_go(t)
+	var text := _place_text()
 	match st:
 		S.HOST_INPUT_LOCK:
 			if t.pick != TeamState.NO_PICK:
@@ -111,8 +116,14 @@ func _show_gifts(count: int) -> void:
 	_shown_gifts = count
 
 
-static func to_go(t: TeamState) -> String:
-	var left := GameManager.graph.steps_to_finish(t.tile)
+## During an event this follows the token, which gets there later than the score, so the card gives nothing away.
+func _place_text() -> String:
+	var acting: bool = GameManager.state in [GameManager.State.OBSTACLE_EFFECT, GameManager.State.NEWS_FLASH]
+	return to_go(stage.tokens[team].tile if acting else GameManager.teams[team].tile)
+
+
+static func to_go(tile: int) -> String:
+	var left := GameManager.graph.steps_to_finish(tile)
 	return "Finished!" if left == 0 else "%d to go" % left
 
 

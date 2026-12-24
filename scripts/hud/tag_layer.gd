@@ -33,6 +33,10 @@ func _process(_delta: float) -> void:
 	if not is_visible_in_tree() or stage == null or stage.tokens.size() < _tags.size():
 		return
 	var placed: Array[Rect2] = []
+	for die: Node3D in stage.dice.get_children():
+		var at := stage.rig.unproject_position(die.global_position)
+		if at.y > 780.0 and at.y < HudLayout.CARD_TOP:
+			placed.append(Rect2(at - Vector2(70, 70), Vector2(140, 140)))
 	var order := range(_tags.size())
 	order.sort_custom(func(a: int, b: int) -> bool: return stage.tokens[a].position.z > stage.tokens[b].position.z)
 	for i: int in order:
@@ -48,3 +52,4 @@ func _process(_delta: float) -> void:
 				box.position.y = other.position.y - SIZE.y - 3
 		placed.append(box)
 		_tags[i].position = box.position
+		_tags[i].visible = box.end.y < HudLayout.CARD_TOP + 6 # a token down there is hidden by the cards

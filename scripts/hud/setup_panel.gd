@@ -67,7 +67,7 @@ func _field(text: String, hint: String, rect: Rect2, limit: int, changed: Callab
 
 ## A button that steps through the values of one setting.
 func _choice(title: String, at: Vector2, key: String, values: Array, show: Callable) -> void:
-	UiKit.label(self, title, Rect2(at, Vector2(320, 34)), 26, UiKit.MUTED, UiKit.body(900))
+	UiKit.label(self, title, Rect2(at - Vector2(0, 6), Vector2(320, 42)), 26, UiKit.MUTED, UiKit.body(900))
 	var b := UiKit.button(self, show.call(Settings.get(key)), Rect2(at + Vector2(0, 36), Vector2(320, 66)), UiKit.INK, Color.WHITE, 32)
 	b.pressed.connect(func() -> void:
 		var v: Variant = values[(values.find(Settings.get(key)) + 1) % values.size()]

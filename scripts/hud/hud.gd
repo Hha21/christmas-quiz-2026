@@ -30,6 +30,7 @@ var _shout_tween: Tween
 var _toast_tween: Tween
 var _mute: Button
 var _quick: Button
+var _answers := 0
 
 
 func _ready() -> void:
@@ -42,7 +43,7 @@ func _ready() -> void:
 	_cards = _layer()
 	_cards.add_child(tags)
 	for i in GameManager.teams.size():
-		_cards.add_child(TeamCard.new(i))
+		_cards.add_child(TeamCard.new(i, stage))
 	_hint = UiKit.label(_root, "", Rect2(HudLayout.SIDE, 1042, 1360, 36), 24, Color.WHITE, UiKit.body(800))
 	_hint.add_theme_constant_override("outline_size", 8)
 	_hint.add_theme_color_override("font_outline_color", UiKit.NIGHT)
@@ -61,6 +62,7 @@ func _ready() -> void:
 	GameManager.state_changed.connect(_on_state)
 	GameManager.beat_started.connect(func(_b: Beat) -> void: _show_hint())
 	GameManager.beat_resolved.connect(func(_b: Beat) -> void: _show_hint())
+	GameManager.teams_changed.connect(_hear_answers)
 	GameManager.toast.connect(_show_toast)
 	GameManager.quick_test_changed.connect(func(_on: bool) -> void: _label_tools())
 	GameManager.shout.connect(_shout_word)
@@ -94,10 +96,12 @@ func _build_shouts() -> void:
 
 ## Mute and Quick test sit on the hint line, right of the hints.
 func _build_tools() -> void:
-	_quick = UiKit.button(_root, "", Rect2(1452, 1044, 210, 34), UiKit.NIGHT, Color.WHITE, 20)
+	_quick = UiKit.button(_root, "", Rect2(1476, 1044, 200, 32), UiKit.NIGHT, Color.WHITE, 19)
 	_quick.pressed.connect(func() -> void: GameManager.set_quick_test(not GameManager.quick_test))
-	_mute = UiKit.button(_root, "", Rect2(1674, 1044, 178, 34), UiKit.NIGHT, Color.WHITE, 20)
+	_mute = UiKit.button(_root, "", Rect2(1688, 1044, 164, 32), UiKit.NIGHT, Color.WHITE, 19)
 	_mute.pressed.connect(Sfx.toggle_mute)
+	for b: Button in [_quick, _mute]:
+		UiKit.slim(b)
 	_label_tools()
 
 
@@ -120,7 +124,7 @@ func _on_state(state: GameManager.State) -> void:
 		_setup = null
 	_cards.visible = state not in [S.TITLE, S.SETUP_PLAYERS, S.INTRO, S.GAME_OVER]
 	_banner.visible = state in [S.ROLL_AND_MOVE, S.NEXT_TURN]
-	_quick.visible = state in [S.TITLE, S.ROUND_QUIZ, S.NEXT_TURN] or GameManager.quick_test
+	_quick.visible = state == S.TITLE or GameManager.quick_test # not during a real match, where a stray click would matter
 	_mute.visible = state != S.SETUP_PLAYERS
 	_results.visible = false
 	_show_hint()
@@ -129,6 +133,7 @@ func _on_state(state: GameManager.State) -> void:
 			stop_shout()
 			if GameManager.is_final_round():
 				_show_toast("Final round! Two dice for every right answer")
+				Sfx.play("church_bell")
 		S.HOST_INPUT_LOCK:
 			if not GameManager.all_answered():
 				_countdown()
@@ -143,6 +148,14 @@ func _on_state(state: GameManager.State) -> void:
 			_say(_leader_line())
 		S.GAME_OVER:
 			_results.open()
+
+
+## A click for each answer as it goes in. Undo brings back all five at once, and stays quiet.
+func _hear_answers() -> void:
+	var now := GameManager.teams.filter(func(t: TeamState) -> bool: return t.pick != TeamState.NO_PICK).size()
+	if now == _answers + 1 and GameManager.state == GameManager.State.HOST_INPUT_LOCK:
+		Sfx.play("ui_lock", 0.94 + now * 0.05)
+	_answers = now
 
 
 func _show_hint() -> void:
@@ -195,6 +208,7 @@ func _countdown() -> void:
 func _shout_word(word: String, font_size := 300) -> void:
 	_shout.visible = not word.is_empty()
 	_shout.text = word
+	_shout.position.y = 0.0 if GameManager.state == GameManager.State.INTRO else 190.0 # keep off the great tree
 	_shout.add_theme_font_size_override("font_size", font_size)
 	_shout.pivot_offset = _shout.size / 2
 	_shout.scale = Vector2.ONE * 1.35
