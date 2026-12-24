@@ -137,7 +137,7 @@ tests/run_all.sh          # everything, one to two minutes. Windows open while i
 tests/run_all.sh rules    # only the checks that need no window
 ```
 
-This simulates 1,500 matches, plays through the game with real key presses, acts out every event and checks where everybody ends up. Pictures go in `.shots/tests/`. `tests/acts.gd` films any scene as a sheet of twelve pictures.
+This simulates 4,500 matches (1,500 for each level of surprises), plays through the game with real key presses, acts out every event and checks where everybody ends up. Pictures go in `.shots/tests/`. `tests/acts.gd` films any scene as a sheet of twelve pictures.
 
 ## How it fits together
 
