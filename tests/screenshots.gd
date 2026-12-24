@@ -2,6 +2,8 @@ extends Node
 ## Walks through a match with fixed inputs, checks key behaviour, and saves a picture of each screen.
 
 var folder := ""
+## 0 runs everything. 1, 2 or 3 runs just that part.
+var part := 0
 var _n := 0
 var _failures := 0
 
@@ -36,6 +38,9 @@ func _wait(secs: float) -> void:
 
 
 func _shot(label: String) -> void:
+	for l: Label in get_tree().root.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree() and l.get_visible_line_count() < l.get_line_count():
+			_check(false, "Text is cut off on '%s': %s" % [label, l.text])
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png("%s/%02d_%s.png" % [folder, _n, label])
@@ -43,8 +48,10 @@ func _shot(label: String) -> void:
 
 
 func _until(state: GameManager.State) -> void:
+	Engine.time_scale = 3.0
 	while GameManager.state != state:
 		await get_tree().process_frame
+	Engine.time_scale = 1.0
 
 
 func _use(id: String) -> void:
@@ -54,9 +61,22 @@ func _use(id: String) -> void:
 
 
 func _run() -> void:
-	var S := GameManager.State
 	GameManager.bank.remember_used = false
+	GameManager.save_path = "user://test_tour_%d.dat" % part
 	await _wait(0.5)
+	if part in [0, 1]:
+		await _part_one()
+	if part in [0, 2]:
+		await _part_two()
+	if part in [0, 3]:
+		await _part_three()
+	print("TOUR PART %d DONE, %d failures" % [part, _failures])
+	get_tree().quit(1 if _failures else 0)
+
+
+## Title, setup, a full first round and Undo.
+func _part_one() -> void:
+	var S := GameManager.State
 	await _shot("title")
 	GameManager.open_setup()
 	await _wait(0.2)
@@ -107,6 +127,14 @@ func _run() -> void:
 	await _key(KEY_SPACE)
 	_check(dice == GameManager.plans.map(func(p: MatchRules.MovePlan) -> Array: return p.dice), "Dice are the same after undo")
 	await _until(S.NEXT_TURN)
+
+## A photo question, the route screen, autosave and the results.
+func _part_two() -> void:
+	var S := GameManager.State
+	if part == 2:
+		_n = 8
+		GameManager.start_match()
+		GameManager.go(S.NEXT_TURN)
 	await _key(KEY_SPACE)
 	await _use("photo_bryggen")
 	await _shot("photo_start")
@@ -119,8 +147,10 @@ func _run() -> void:
 	await _wait(0.2)
 	await _shot("photo_reveal")
 	# Put teams beside the two junctions to test the route screen.
+	var graph := GameManager.graph
+	var forks := graph.tiles.keys().filter(func(id: int) -> bool: return graph.tiles[id].next.size() > 1)
 	for i in 5:
-		GameManager.teams[i].tile = [8, 9, 7, 35, 34][i]
+		GameManager.teams[i].tile = [forks[0] - 1, forks[0], forks[0] - 2, forks[1], forks[1] - 1][i]
 		GameManager.teams[i].trail = [GameManager.teams[i].tile] as Array[int]
 		GameManager.teams[i].streak = 2
 		GameManager.teams[i].pick = GameManager.question.correct_index
@@ -131,7 +161,7 @@ func _run() -> void:
 	await _shot("routes")
 	await _type("BAB")
 	await _key(KEY_SPACE)
-	_check(GameManager.teams[1].trail.any(func(id: int) -> bool: return id > 48), "Route B takes the shortcut")
+	_check(GameManager.teams[1].trail.any(func(id: int) -> bool: return id == graph.tiles[forks[0]].next[1]), "Route B takes the shortcut")
 	await _wait(2.6)
 	await _shot("moving")
 	await _until(S.NEXT_TURN)
@@ -149,5 +179,45 @@ func _run() -> void:
 	_check(GameManager.state == S.GAME_OVER, "Reaching the workshop ends the game")
 	await _wait(0.4)
 	await _shot("results")
-	print("TOUR DONE, %d failures" % _failures)
-	get_tree().quit(1 if _failures else 0)
+
+## Every question must fit its boxes, and the final round must handle two dice each.
+func _part_three() -> void:
+	var S := GameManager.State
+	_n = 14
+	GameManager.start_match()
+	var panel: QuizPanel = get_tree().root.find_children("*", "QuizPanel", true, false)[0]
+	var too_long: PackedStringArray = []
+	for q in GameManager.bank.questions:
+		GameManager.order[0] = q
+		GameManager._show_question()
+		for l: Label in [panel._prompt, panel._fact] + panel._texts:
+			var need := l.get_theme_font("font").get_multiline_string_size(l.text, l.horizontal_alignment,
+				l.size.x, l.get_theme_font_size("font_size"), -1, TextServer.BREAK_WORD_BOUND | TextServer.BREAK_MANDATORY)
+			if need.y > l.size.y or need.x > l.size.x + 1.0:
+				too_long.append("%s: %s" % [q.id, l.text])
+	_check(too_long.is_empty(), "All %d questions fit on screen %s" % [GameManager.bank.questions.size(), too_long])
+	GameManager.round_no = GameManager.total_rounds
+	await _use("trad_mari")
+	GameManager.go(S.ROUND_QUIZ)
+	await _wait(0.3)
+	await _shot("final_round")
+	await _key(KEY_SPACE)
+	var right := GameManager.question.correct_index
+	for i in 5:
+		GameManager.set_pick(i, right if i != 2 else (right + 1) % 4)
+	await _key(KEY_ENTER)
+	await _wait(0.3)
+	await _shot("long_fact")
+	await _key(KEY_SPACE)
+	for i in GameManager.pending_routes:
+		GameManager.choose_route(i, 0)
+	if GameManager.state == S.CHOOSE_PATH:
+		await _key(KEY_SPACE)
+	_check(GameManager.plans[0].dice.size() == 2, "The final round uses two dice")
+	await _wait(1.5)
+	await _shot("double_dice")
+	await _wait(2.0)
+	print("frames per second: %d on %s" % [Engine.get_frames_per_second(), RenderingServer.get_video_adapter_name()])
+	await _until(S.NEXT_TURN)
+	await _key(KEY_SPACE)
+	_check(GameManager.state == S.GAME_OVER, "The match ends after the last round")
