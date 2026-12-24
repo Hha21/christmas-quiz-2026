@@ -109,7 +109,9 @@ func _ask_team(b: Beat) -> void:
 	for team in b.options:
 		var token := GameManager.teams[team].token
 		var btn := _add_button("%d  %s" % [team + 1, GameManager.teams[team].name], Rect2(x, 244, w, 84), GameManager.color_of(team), UiKit.ink_on(token), team)
-		btn.add_theme_constant_override("outline_size", 0)
+		var wide := UiKit.DISPLAY.get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
+		btn.add_theme_font_size_override("font_size", int(36.0 * minf(1.0, (w - 44.0) / wide))) # long names must not overlap
+		btn.size = Vector2(w, 84)
 		x += w + 16
 	if nobody:
 		_add_button("Nobody (N)", Rect2(x, 244, 230, 84), UiKit.INK, Color.WHITE, -1)
