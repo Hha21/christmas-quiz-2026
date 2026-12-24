@@ -29,9 +29,9 @@ func _draw() -> void:
 	var tex := texture.get_size()
 	var cover := minf(tex.x / size.x, tex.y / size.y)
 	var full := size * cover
-	var view := full / lerpf(START_ZOOM, 1.0, ease(reveal, 0.55))
-	var from := (tex * focus - view / 2).clamp(Vector2.ZERO, tex - view)
-	var end := (tex - full) / 2
-	var at := from.lerp(end, reveal).clamp(Vector2.ZERO, tex - view)
+	var closest := full / START_ZOOM
+	var view := closest.lerp(full, reveal)
+	var from := (tex * focus - closest / 2).clamp(Vector2.ZERO, tex - closest)
+	var at := from.lerp((tex - full) / 2, reveal)
 	draw_texture_rect_region(texture, Rect2(Vector2.ZERO, size), Rect2(at, view))
 	draw_rect(Rect2(Vector2.ZERO, size), UiKit.INK, false, 6.0)
