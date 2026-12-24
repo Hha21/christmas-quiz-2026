@@ -2,7 +2,9 @@
 
 On Christmas Eve 2026, one Claude Opus and four Claude Sonnets played six rounds of Festive Trail. Their only instruction was to have fun. A sixth Claude hosted and judged the dares.
 
-(This gives away six quiz answers.)
+Watch the [highlights](video/highlights.mp4) (2 min 37 s) or the [full match](video/full-match.mp4) (nearly 7 minutes).
+
+(The report and both films give away six quiz answers.)
 
 ## The guests
 
