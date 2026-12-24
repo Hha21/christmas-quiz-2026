@@ -4,6 +4,7 @@ extends Node
 ##   --shots=DIR    check the controls, save a screenshot of each screen to DIR, then quit
 ##   --part=N       with --shots, run only one part, so the parts can run side by side
 ##   --acts=A,B     film the named events as contact sheets (see tests/acts.gd), then quit
+##   --party=live   let AI players join in, or --party=replay to film their match (see tests/party.gd)
 
 
 func _ready() -> void:
@@ -25,6 +26,8 @@ func _ready() -> void:
 			part = int(arg.trim_prefix("--part="))
 		elif arg.begins_with("--acts="):
 			_add_test("acts", {"names": arg.trim_prefix("--acts=").split(",")})
+		elif arg.begins_with("--party="):
+			_add_test("party", {"mode": arg.trim_prefix("--party=")})
 	if folder:
 		_add_test("screenshots", {"folder": folder, "part": part})
 

@@ -26,7 +26,7 @@ func _ready() -> void:
 	_bg = UiKit.panel(self, Rect2(Vector2.ZERO, size), StyleBoxEmpty.new())
 	UiKit.panel(self, Rect2(8, 13, 92, 92), UiKit.box(UiKit.CREAM, 46))
 	_icon = UiKit.icon(self, 0, Rect2(10, 14, 88, 88))
-	_name = _line(Rect2(110, 3, 134, 46), 38, UiKit.DISPLAY)
+	_name = _line(Rect2(110, 3, 122, 46), 38, UiKit.DISPLAY)
 	_place = _line(Rect2(110, 45, 140, 28), 23, UiKit.body(900))
 	_side = _line(Rect2(204, 45, 130, 28), 22, UiKit.body(900), HORIZONTAL_ALIGNMENT_RIGHT)
 	UiKit.panel(self, Rect2(104, 75, 232, 36), UiKit.box(UiKit.NIGHT, 11))
@@ -96,8 +96,9 @@ func refresh() -> void:
 				text = "Which way?" if GameManager.route_pick(team) < 0 else "Route picked"
 		S.ROLL_AND_MOVE:
 			text = _roll_text(GameManager.plans[team])
-	_status.text = text
 	_status.position.x = 142.0 if _glyph.kind else 114.0
+	_status.size.x = 330.0 - _status.position.x
+	UiKit.fit(_status, text, 25, 17)
 
 
 func _mark(kind: String, color: Color) -> void:
