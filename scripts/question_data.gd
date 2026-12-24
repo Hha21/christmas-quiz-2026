@@ -6,7 +6,7 @@ const CATEGORY_LABELS := {
 	"photo": "Where in the world?",
 	"tradition": "Odd traditions",
 	"screen": "Film and music",
-	"trivia": "Fun facts",
+	"trivia": "Strange but true",
 }
 
 @export var id := ""

@@ -90,20 +90,21 @@ func _label_tools() -> void:
 
 func _build_title() -> void:
 	_title = _layer()
-	UiKit.panel(_title, Rect2(68, 200, 800, 640), UiKit.box(UiKit.CREAM, 34))
-	UiKit.label(_title, "Festive\nTrail", Rect2(130, 226, 700, 290), 150, UiKit.BERRY, UiKit.DISPLAY)
+	UiKit.panel(_title, Rect2(68, 130, 800, 730), UiKit.box(UiKit.CREAM, 34))
+	UiKit.label(_title, "Festive\nTrail", Rect2(130, 142, 700, 390), 160, UiKit.BERRY, UiKit.DISPLAY)
 	UiKit.label(_title, "Answer questions, roll the dice, and be first up the mountain to Santa's workshop.",
-		Rect2(130, 520, 660, 100), 33, UiKit.INK)
-	UiKit.button(_title, "New game", Rect2(130, 650, 330, 96), UiKit.BERRY, Color.WHITE, 46).pressed.connect(GameManager.open_setup)
+		Rect2(130, 512, 680, 156), 34, UiKit.INK)
+	UiKit.button(_title, "New game", Rect2(130, 684, 330, 96), UiKit.BERRY, Color.WHITE, 46).pressed.connect(GameManager.open_setup)
 	if GameManager.has_autosave():
-		UiKit.button(_title, "Carry on last game", Rect2(480, 650, 340, 96), UiKit.INK, Color.WHITE, 32).pressed.connect(GameManager.resume_match)
-	UiKit.label(_title, "F11: full screen", Rect2(130, 762, 600, 44), 26, UiKit.MUTED)
+		UiKit.button(_title, "Carry on last game", Rect2(480, 684, 340, 96), UiKit.INK, Color.WHITE, 32).pressed.connect(GameManager.resume_match)
+	UiKit.label(_title, "F11: full screen", Rect2(130, 794, 600, 44), 26, UiKit.MUTED)
 
 
 # ---------------------------------------------------------------- state
 func _on_state(state: GameManager.State) -> void:
 	var S := GameManager.State
 	_title.visible = state == S.TITLE
+	_toast.hide()
 	if state == S.SETUP_PLAYERS and _setup == null:
 		_setup = SetupPanel.new()
 		_root.add_child(_setup)
@@ -120,7 +121,7 @@ func _on_state(state: GameManager.State) -> void:
 		S.ROUND_QUIZ:
 			_stop_shout()
 			if GameManager.is_final_round():
-				_show_toast("Final round! Everyone rolls two dice")
+				_show_toast("Final round! Two dice for every right answer")
 		S.HOST_INPUT_LOCK:
 			if not GameManager.all_answered():
 				_countdown()
@@ -222,7 +223,7 @@ func _show_results() -> void:
 		UiKit.icon(_results, t.token, Rect2(1100, y + 20, 102, 102))
 		UiKit.label(_results, t.name, Rect2(1230, y + 10, 300, 74), 54, ink, UiKit.DISPLAY)
 		UiKit.label(_results, t.place, Rect2(1230, y + 82, 300, 48), 32, ink)
-		UiKit.label(_results, "%d right" % t.correct, Rect2(1530, y + 14, 246, 66), 42, ink, UiKit.DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
+		UiKit.label(_results, "%d correct" % t.correct, Rect2(1530, y + 14, 246, 66), 42, ink, UiKit.DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
 		UiKit.label(_results, TeamCard.to_go(t), Rect2(1530, y + 82, 246, 48), 32, ink, null, HORIZONTAL_ALIGNMENT_RIGHT)
 
 

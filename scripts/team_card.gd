@@ -61,7 +61,7 @@ func refresh() -> void:
 	_place.text = t.place
 	_place.add_theme_color_override("font_color", ink)
 	_glyph.kind = ""
-	_streak.text = "%d in a row" % t.streak if t.streak > 1 and st != S.HOST_INPUT_LOCK else ""
+	_streak.text = "%d in a row" % t.streak if t.streak > 1 and st not in [S.HOST_INPUT_LOCK, S.CHOOSE_PATH] else ""
 	var text := ""
 	match st:
 		S.ROUND_QUIZ:
@@ -108,4 +108,4 @@ func _move_text(p: MatchRules.MovePlan, effects: bool) -> String:
 		parts += " + %d streak" % p.bonus
 	if p.drift:
 		parts += " - %d snow" % p.drift
-	return parts if parts.length() < 3 else "%s = %d" % [parts, p.steps]
+	return "Rolled " + parts if parts.length() < 3 else "%s = %d" % [parts, p.steps]

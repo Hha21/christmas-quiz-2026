@@ -63,6 +63,8 @@ static func label(parent: Node, text: String, rect: Rect2, size: int, color := I
 	l.vertical_alignment = valign
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Without this, a wrapped label demands a huge height before it has been given its width.
+	l.clip_text = true
 	parent.add_child(l)
 	l.position = rect.position
 	l.size = rect.size

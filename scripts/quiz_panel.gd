@@ -49,6 +49,7 @@ func _ready() -> void:
 		g.size = Vector2(48, 48)
 		add_child(g)
 		_ticks.append(g)
+	hide()
 	GameManager.question_changed.connect(_on_question)
 	GameManager.timer_changed.connect(_on_timer)
 	GameManager.state_changed.connect(_on_state)
