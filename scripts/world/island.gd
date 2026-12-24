@@ -116,9 +116,13 @@ func _build_sky(detail: Texture2D) -> void:
 ## Only light snow: a heavy fall turns to mush in a compressed video call.
 func _build_snowfall() -> void:
 	var fall := ParticleProcessMaterial.new()
-	fall.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	fall.emission_box_extents = Vector3(30, 1, 26)
-	fall.direction = Vector3(0.25, -1, 0.1)
+	# a round patch of sky, so no flakes fall outside the snow globe's glass
+	fall.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	fall.emission_ring_axis = Vector3.UP
+	fall.emission_ring_radius = 28.0
+	fall.emission_ring_inner_radius = 0.0
+	fall.emission_ring_height = 2.0
+	fall.direction = Vector3(0.12, -1, 0.05)
 	fall.spread = 10.0
 	fall.gravity = Vector3.ZERO
 	fall.initial_velocity_min = 1.0

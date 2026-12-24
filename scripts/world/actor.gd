@@ -48,14 +48,12 @@ func loop(anim: String, speed := 1.0) -> void:
 	_player.advance(randf() * _player.get_animation(anim).length)
 
 
-func length_of(anim: String) -> float:
-	return _player.get_animation(anim).length if has(anim) else 0.5
-
-
-func face(point: Vector3, secs := 0.25) -> void:
+## Turn towards a point. `open` (0 to 1) swings part of the way round to the viewer, as an actor on a stage would.
+func face(point: Vector3, secs := 0.25, open := 0.0) -> void:
 	var flat := point - global_position
 	if Vector2(flat.x, flat.z).length() > 0.01:
-		turn_to(atan2(flat.x, flat.z), secs)
+		var viewer := CameraRig.HOME_EYE - global_position
+		turn_to(lerp_angle(atan2(flat.x, flat.z), atan2(viewer.x, viewer.z), open), secs)
 
 
 func turn_to(yaw: float, secs := 0.25) -> void:

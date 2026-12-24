@@ -7,6 +7,9 @@ const CRUISE := 2.6
 ## Cars from front to back: model, then how far behind the engine it runs.
 const TRAIN: Array[Array] = [["loco", 0.0], ["tender", 2.15], ["coach", 4.25], ["coach", 6.95], ["guards_van", 9.35]]
 const TRAIN_SCALE := 0.9
+## The radius of each pair of wheels, so they roll at the right speed.
+const WHEELS: Dictionary[String, Array] = {"loco": [0.19, 0.34, 0.34], "tender": [0.23, 0.23], "coach": [0.21, 0.21], "guards_van": [0.21, 0.21]}
+const CABLE := 0.72
 const VILLAGE_STOP := Vector2(21.6, 11.0)
 const MOUNTAIN_STOP := Vector2(11.2, -4.1)
 ## model, x, z, turn in degrees, resting loop
@@ -14,8 +17,8 @@ const PEOPLE: Array[Array] = [
 	["villager_a", -7.0, 7.9, 30, "idle"], ["villager_b", -2.9, 6.9, -20, "idle"], ["villager_c", -8.9, 7.7, 10, "wave"],
 	["villager_d", 2.9, 4.5, 0, "idle"], ["villager_a", 8.6, 4.6, 10, "wave"], ["villager_b", 11.6, 4.8, -10, "idle"],
 	["villager_c", 19.6, 12.2, 30, "wave"], ["villager_d", -15.6, 8.4, 0, "idle"], ["villager_b", -19.3, 8.6, 20, "wave"],
-	["carol_singers", -3.4, 7.6, -10, "sing"], ["elf", -1.9, -11.6, 15, "wave"], ["elf", 2.4, -11.5, -15, "dance"],
-	["elf", 4.4, -12.6, -10, "hammer"], ["reindeer", 6.6, -12.7, 20, "graze"], ["reindeer", 8.7, -12.9, -30, "idle"],
+	["carol_singers", -3.4, 7.6, -10, "sing"], ["elf", -2.5, -12.5, 20, "wave"], ["elf", 2.9, -13.1, -15, "dance"],
+	["elf", 5.6, -13.5, -10, "hammer"], ["reindeer", 6.7, -13.7, 65, "graze"], ["reindeer", 9.0, -13.8, -40, "idle"],
 	["penguin", -1.0, 12.3, 60, "idle"], ["penguin", 13.0, 11.4, -40, "cheer"], ["penguin", 18.2, -6.0, 20, "idle"],
 	["penguin", 17.4, -6.2, 50, "waddle"], ["villager_a", 21.2, -4.0, -20, "wave"],
 ]
@@ -41,6 +44,7 @@ var _carousel: Actor
 var _wheel: Actor
 var _snow: GPUParticles3D
 var _clock := 0.0
+var _rods_at := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -53,6 +57,8 @@ func _ready() -> void:
 			var node := _add(car[0], Vector3.ZERO)
 			node.scale = Vector3.ONE * TRAIN_SCALE
 			_cars.append(node)
+			if _part(node, "rods"):
+				_rods_at = _part(node, "rods").position
 	if _cars:
 		_engine_smoke = Fx.plume(1.5, 16, 1.8)
 		_engine_smoke.local_coords = false
@@ -123,8 +129,16 @@ func _process(delta: float) -> void:
 				cabin.rotation.z = -_clock * 0.16
 	var length := _lift.get_baked_length()
 	for i in _cabins.size():
-		var at := pingpong(_clock * 0.9 + i * length * 2.0 / _cabins.size(), length)
-		_cabins[i].position = _lift.sample_baked(at)
+		_ride_cable(_cabins[i], fposmod(_clock * 0.9 + i * length * 2.0 / _cabins.size(), length * 2.0), length)
+
+
+## Cabins go up one cable and come down the other, crossing over inside the stations.
+func _ride_cable(cabin: Actor, gone: float, length: float) -> void:
+	var at := pingpong(gone, length)
+	var way := _lift.sample_baked(minf(at + 0.5, length)) - _lift.sample_baked(maxf(at - 0.5, 0.0))
+	var side := way.cross(Vector3.UP).normalized() * (1.0 if gone < length else -1.0)
+	cabin.position = _lift.sample_baked(at) + side * CABLE * smoothstep(0.0, 1.2, minf(at, length - at))
+	cabin.rotation.y = atan2(-side.z, side.x)
 
 
 func _part(of: Actor, name: String) -> Node3D:
@@ -150,6 +164,7 @@ func _place_train() -> void:
 		var here := _railway.sample_baked(at, true)
 		var way := _railway.sample_baked(minf(at + 0.6, length), true) - _railway.sample_baked(maxf(at - 0.6, 0.0), true)
 		car.global_transform = Transform3D(Basis.looking_at(way, Vector3.UP, true).scaled(Vector3.ONE * TRAIN_SCALE), here)
+		_roll_wheels(car, TRAIN[i][0], at)
 	if _engine_smoke:
 		_engine_smoke.emitting = _cars[0].visible
 	if is_instance_valid(_passenger):
@@ -157,6 +172,18 @@ func _place_train() -> void:
 		if coach:
 			_passenger.global_position = coach.to_global(Vector3(0, 0.55, 0))
 			_passenger.rotation.y = 0.0
+
+
+func _roll_wheels(car: Actor, name: String, gone: float) -> void:
+	for k in WHEELS[name].size():
+		var wheels := _part(car, "wheels_%d" % (k + 1))
+		if wheels:
+			wheels.rotation.x = fposmod(gone / (WHEELS[name][k] * TRAIN_SCALE), TAU)
+	var rods := _part(car, "rods")
+	if rods:
+		# the rods hang from a pin on the driving wheels, so they go round without turning over
+		var a := gone / (0.34 * TRAIN_SCALE)
+		rods.position = _rods_at + Vector3(0, 0.16 * (1.0 - cos(a)), -0.16 * sin(a))
 
 
 ## How far along the line the engine is when its first coach stands at a platform.
@@ -232,6 +259,18 @@ func snow_storm(secs: float) -> void:
 	create_tween().tween_property(_snow, "speed_scale", 1.0, secs)
 
 
+func crowd_rests() -> void:
+	for i in _crowd.size():
+		_crowd[i].loop(PEOPLE[i][4])
+
+
 func everyone_cheers() -> void:
 	for who in _crowd:
 		who.act("cheer")
+
+
+## Whoever knows how to dance, dances.
+func everyone_dances() -> void:
+	for who in _crowd:
+		if who.has("dance"):
+			who.loop("dance")

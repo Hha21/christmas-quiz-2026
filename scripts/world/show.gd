@@ -5,6 +5,9 @@ extends Node3D
 const CENTRE := Vector3(0, 11, -1)
 const RADIUS := 33.6
 const FOG := 0.0036
+const TILT := 0.31
+## Where the other teams stand at the party, beside the finish.
+const PARTY: Array[Vector3] = [Vector3(-2.7, 0, -0.1), Vector3(2.9, 0, 0.5), Vector3(4.4, 0, 0.2), Vector3(-4.1, 0, -1.1)]
 
 var stage: Stage
 var rig: CameraRig
@@ -42,9 +45,10 @@ func _process(delta: float) -> void:
 		return
 	_clock += delta
 	var a := sin(_clock * 0.10) * 0.30
-	var out := Vector3(sin(a) * cos(0.21), sin(0.21), cos(a) * cos(0.21))
-	var aim := CENTRE + Vector3(-22, -3.0, 0).rotated(Vector3.UP, a)
-	rig.fly(CENTRE + out * 104.0 + (aim - CENTRE), aim, 0.0)
+	var out := Vector3(sin(a) * cos(TILT), sin(TILT), cos(a) * cos(TILT))
+	# the globe sits to the right of the title
+	var aim := Vector3(-28, -4.2, 0).rotated(Vector3.UP, a) + CENTRE
+	rig.fly(aim + out * 119.0, aim, 0.0)
 
 
 func _outside(yes: bool) -> void:
@@ -52,11 +56,14 @@ func _outside(yes: bool) -> void:
 	_globe.visible = yes
 	stage.island.sky.set_shader_parameter("room", 1.0 if yes else 0.0)
 	stage.island.environment.fog_density = 0.0004 if yes else FOG
+	# from outside the glass the flakes are far away, so make them bigger
+	(stage.island.get_node("Snowfall") as GPUParticles3D).draw_pass_1.set("size", Vector2.ONE * (0.34 if yes else 0.13))
 
 
 func title() -> void:
 	stage.end_scene()
 	stage.place_all()
+	stage.life.crowd_rests()
 	stage.island.light_up(Vector3.ZERO, 0.01)
 	_outside(true)
 	Sfx.music("title")
@@ -92,7 +99,7 @@ func intro() -> void:
 	c.wait(1.0).do(func() -> void:
 		GameManager.shout.emit("")
 		rig.home(3.6)
-		fireworks(5, 0.55)).wait(3.5)
+		fireworks(6, 0.5, AABB(Vector3(-20, 12.5, -24), Vector3(40, 3.5, 2)))).wait(3.5)
 	c.do(rig.close_up.bind(stage.top_of(stage.graph.start_id), 15.0, 1.3)).wait(1.0)
 	for i in stage.tokens.size():
 		c.do(func() -> void:
@@ -119,18 +126,18 @@ func skip_intro() -> void:
 	Sfx.music("board")
 
 
-## Rockets over the mountains, one after another.
-func fireworks(count: int, gap: float) -> void:
+## Rockets over the mountains, one after another. They burst inside `where`, which has to be in the picture.
+func fireworks(count: int, gap: float, where: AABB) -> void:
 	var t := stage.tween()
 	for i in count:
-		t.tween_callback(_rocket.bind(i))
+		t.tween_callback(_rocket.bind(i, where))
 		t.tween_interval(gap * randf_range(0.6, 1.4))
 
 
-func _rocket(i: int) -> void:
+func _rocket(i: int, where: AABB) -> void:
 	var colour: Color = Fx.FESTIVE[(i * 5 + 1) % Fx.FESTIVE.size()]
-	var from := Vector3(randf_range(-20, 20), 10, -24)
-	var to := Vector3(from.x * 0.9, randf_range(19, 27), -22)
+	var to := where.position + where.size * Vector3(randf(), randf(), randf())
+	var from := Vector3(to.x * 1.05, where.position.y - 8.0, to.z)
 	var spark := Fx.plume(0.5, 26, 0.5)
 	spark.color = colour
 	spark.local_coords = false
@@ -163,6 +170,7 @@ func _flash(at: Vector3, colour: Color) -> void:
 
 
 ## The winners dance in front of the workshop. Even the Baron joins in.
+## The table of results covers the right of the screen, so everybody stands to the left of the shot.
 func finale() -> void:
 	stage.end_scene()
 	var won := MatchRules.winners(stage.graph, GameManager.teams)
@@ -171,42 +179,40 @@ func finale() -> void:
 	Sfx.music("victory")
 	Sfx.play("fanfare")
 	Sfx.play("cheer_big")
-	stage.life.everyone_cheers()
-	rig.fly(middle + Vector3(3.6, 6.4, 19.0), middle + Vector3(3.6, 2.9, 0), 2.2)
+	stage.life.everyone_dances()
+	rig.fly(middle + Vector3(4.7, 4.6, 16.2), middle + Vector3(4.7, 2.5, 0), 2.2)
 	for k in won.size():
-		var token := stage.tokens[won[k]]
-		token.moving = true
-		token.position = middle + Vector3((k - (won.size() - 1) / 2.0) * 2.8, 0.0, 0.6)
-		token.pop_in(1.35 if won.size() == 1 else 1.0)
-		token.face_front()
-		token.loop("cheer")
-	var losers := 0
-	for t in stage.tokens:
-		if t.team in won:
-			continue
-		var side := -1.0 if losers % 2 == 0 else 1.0
-		var spot := middle + Vector3(side * (3.6 + (losers / 2) * 1.9), 0, 0.9 - (losers / 2) * 0.5)
+		_line_up(won[k], middle + Vector3((k - (won.size() - 1) / 2.0) * 2.4, 0.0, 0.5), 1.4 if won.size() == 1 else 1.0, "cheer")
+	var others := range(stage.tokens.size()).filter(func(i: int) -> bool: return i not in won)
+	for k in others.size():
+		var spot := middle + PARTY[k] * Vector3(1.0 if won.size() < 3 else 1.3, 1, 1)
 		spot.y = stage.island.height(spot.x, spot.z)
-		t.moving = true
-		t.position = spot
-		t.pop_in(0.85)
-		t.face_front()
-		t.loop("idle")
-		t.act("cheer")
-		losers += 1
-	var cup := stage.bring("trophy", middle + Vector3(0, 0.1, 2.4))
-	cup.pop_in(1.2)
-	Models.set_look(cup, &"studio", 0.5)
+		_line_up(others[k], spot, 0.8, "idle")
+	var cup := stage.bring("trophy", middle + Vector3(1.75 if won.size() == 1 else 0.0, 0.05, 1.3))
+	cup.pop_in(1.0)
+	Models.set_look(cup, &"studio", 0.6)
 	stage.tween().set_loops().tween_property(cup, "rotation:y", TAU, 6.0).from(0.0)
-	var santa := stage.bring("santa", middle + Vector3(-3.0, 0.1, -1.6))
-	santa.loop("dance")
-	var baron := stage.bring("humbug", middle + Vector3(8.4, 0, 1.6))
-	baron.position.y = stage.island.height(baron.position.x, baron.position.z)
-	baron.turn_to(-0.35, 0.01)
-	baron.loop("dance")
-	Fx.confetti(stage, middle + Vector3(-3, 4, 2), 120, 11.0)
-	Fx.confetti(stage, middle + Vector3(3, 4, 2), 120, 11.0)
-	fireworks(26, 0.9)
-	for i in 6:
-		c.wait(3.4).do(func() -> void:
-			Fx.confetti(stage, middle + Vector3(randf_range(-4, 4), 5, 1), 80, 9.0))
+	_guest("santa", middle + Vector3(-3.0, 0, -2.0), 0.2)
+	_guest("humbug", middle + Vector3(3.7, 0, -1.4), -0.1)
+	fireworks(40, 0.8, AABB(Vector3(-11, 15.5, -25), Vector3(18, 3.5, 2)))
+	for i in 8:
+		c.do(func() -> void:
+			for side: float in [-3.0, 3.0]:
+				Fx.confetti(stage, middle + Vector3(side, 4.0, 2.0), 90, 10.0)).wait(3.6)
+
+
+func _line_up(team: int, at: Vector3, size: float, loop: String) -> void:
+	var token := stage.tokens[team]
+	token.moving = true
+	token.position = at
+	token.pop_in(size)
+	token.face_front()
+	token.loop(loop)
+	token.act("cheer")
+
+
+func _guest(name: String, at: Vector3, turn: float) -> void:
+	at.y = stage.island.height(at.x, at.z)
+	var guest := stage.bring(name, at)
+	guest.turn_to(turn, 0.01)
+	guest.loop("dance")

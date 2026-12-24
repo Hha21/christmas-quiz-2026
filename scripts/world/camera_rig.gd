@@ -7,6 +7,9 @@ const HOME_EYE := Vector3(0, 27, 41)
 const HOME_PITCH := 28.3
 const HOME_FOV := 38.7
 const HOME_REACH := 46.0
+const WIDE := 16.0 / 9.0
+## The part of the picture between the caption and the team cards. 1 is the top or the right edge.
+const CLEAR := Rect2(-0.90, -0.64, 1.80, 1.20)
 
 ## How hard the camera is shaking. It dies away by itself.
 var shake := 0.0
@@ -82,23 +85,35 @@ func follow(subject: Node3D, distance := 15.0, rise := 1.6) -> void:
 
 ## Fit several points in one shot, looking the same way as the home position.
 func frame(points: Array[Vector3], secs := 1.2) -> void:
-	var box := AABB(points[0], Vector3.ZERO)
-	for p in points:
-		box = box.expand(p)
-	var middle := box.get_center()
 	var back := (HOME_EYE - _home_aim()).normalized()
 	var up := back.cross(Vector3.RIGHT)
 	var tall := tan(deg_to_rad(HOME_FOV / 2))
-	var need := 17.0
+	var all: Array[Vector3] = points.duplicate()
 	for p in points:
-		var from := p - middle
-		var depth := from.dot(back)
-		need = maxf(need, depth + (absf(from.x) + 2.5) / (tall * 16.0 / 9.0 * 0.86))
-		need = maxf(need, depth + (absf(from.dot(up)) + 2.6) / (tall * 0.62))
-	if need > HOME_REACH * 0.92:
-		home(secs)
-		return
-	fly(middle + back * need, middle + up * need * 0.02, secs)
+		all.append(p + Vector3.UP * 2.6) # leave room for the figure and its name tag
+	var middle := all[0]
+	var reach := 16.0
+	while reach < HOME_REACH * 0.92:
+		# near points look bigger, so finding the middle takes a few goes
+		for i in 3:
+			var off := _spread(all, middle, back, up, reach * tall, reach).get_center() - CLEAR.get_center()
+			middle += (Vector3.RIGHT * off.x * WIDE + up * off.y) * reach * tall
+		if CLEAR.encloses(_spread(all, middle, back, up, reach * tall, reach)):
+			fly(middle + back * reach, middle, secs)
+			return
+		reach += 1.0
+	home(secs)
+
+
+## The part of the picture that some points cover, from -1 to 1 each way.
+func _spread(points: Array[Vector3], middle: Vector3, back: Vector3, up: Vector3, half: float, reach: float) -> Rect2:
+	var box := Rect2()
+	for i in points.size():
+		var from := points[i] - middle
+		var closer := reach / maxf(reach - from.dot(back), 1.0)
+		var at := Vector2(from.x / WIDE, from.dot(up)) * closer / half
+		box = Rect2(at, Vector2.ZERO) if i == 0 else box.expand(at)
+	return box
 
 
 func _clear_eye(aim: Vector3, distance: float) -> Vector3:

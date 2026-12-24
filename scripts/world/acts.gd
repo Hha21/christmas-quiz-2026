@@ -62,13 +62,16 @@ func _travel(b: Beat, c: Cue) -> void:
 	for m in b.moves:
 		longest = maxf(longest, s.travel_secs(m.path.size(), m.style))
 	c.do(func() -> void:
-		if b.moves.size() == 1:
+		if b.moves.size() == 1 and b.moves[0].style != "thrown":
 			rig.follow(_token(b.moves[0].team), 16.0)
 		else:
 			var points: Array[Vector3] = []
 			for m in b.moves:
-				points.append(_token(m.team).global_position)
-				points.append(s.top_of(m.path[-1]))
+				var from := _token(m.team).global_position
+				var to := s.top_of(m.path[-1])
+				points.append_array([from, to])
+				if m.style == "thrown":
+					points.append((from + to) / 2 + Vector3.UP * Stage.THROW_HEIGHT)
 			rig.frame(points, 0.8)
 		for m in b.moves:
 			s.travel(m.team, m.path, m.style))
@@ -102,7 +105,7 @@ func _baron(at: Vector3, towards: Vector3) -> Actor:
 	var baron := s.bring("humbug", at)
 	Fx.smoke(s, at + Vector3.UP * 1.2)
 	baron.pop_in()
-	baron.face(towards, 0.01)
+	baron.face(towards, 0.01, 0.35)
 	Sfx.play("humbug_sneak")
 	return baron
 
@@ -128,7 +131,7 @@ func _humbug(b: Beat, c: Cue) -> void:
 	c.do(func() -> void:
 		baron.append(_baron(stand, token.global_position))
 		token.loop("scared")
-		token.face(stand))
+		token.face(stand, 0.25, 0.4))
 	c.wait(0.5).do(func() -> void:
 		baron[0].face(rig.global_position)
 		baron[0].act("laugh")
@@ -141,7 +144,7 @@ func _humbug(b: Beat, c: Cue) -> void:
 	match b.card:
 		"steal":
 			c.do(func() -> void:
-				baron[0].face(token.global_position)
+				baron[0].face(token.global_position, 0.25, 0.35)
 				baron[0].act("snatch"))
 			c.wait(0.45).do(func() -> void:
 				Sfx.play("humbug_snatch")
@@ -158,7 +161,7 @@ func _humbug(b: Beat, c: Cue) -> void:
 			c.wait(1.2).do(func() -> void: _baron_leaves(baron[0])).wait(0.6)
 		"shove":
 			c.do(func() -> void:
-				baron[0].face(token.global_position)
+				baron[0].face(token.global_position, 0.25, 0.35)
 				baron[0].act("push"))
 			c.wait(0.5).say("land", 0.7).do(_tell.bind(b))
 			_travel(b, c)
@@ -179,7 +182,7 @@ func _humbug(b: Beat, c: Cue) -> void:
 				_cards()).wait(1.3)
 		"toffee":
 			c.do(func() -> void:
-				baron[0].face(token.global_position)
+				baron[0].face(token.global_position, 0.25, 0.35)
 				baron[0].act("throw"))
 			c.wait(0.7).do(func() -> void:
 				_puddle(token.global_position)
@@ -292,7 +295,7 @@ func _ask_santa(b: Beat) -> void:
 	rig.close_up(token.global_position + Vector3(0.9, 0.3, 0), 12.5, 0.9)
 	_santa_actor = s.bring("santa", _beside(b.team, 2.4, 0.3))
 	_santa_actor.pop_in()
-	_santa_actor.face(token.global_position, 0.01)
+	_santa_actor.face(token.global_position, 0.01, 0.5)
 	Fx.sparkle(s, _santa_actor.global_position + Vector3.UP * 1.5)
 	Sfx.play("santa_hoho")
 	_santa_actor.act("laugh")
@@ -342,6 +345,7 @@ func _toboggan(b: Beat, c: Cue) -> void:
 	var token := _token(b.team)
 	var path := s.life.chute()
 	var sled: Array[Actor] = []
+	var ride: Array[Tween] = []
 	c.do(rig.close_up.bind(token.global_position, 13.0, 0.8)).wait(0.5)
 	c.do(func() -> void:
 		token.moving = true
@@ -358,7 +362,8 @@ func _toboggan(b: Beat, c: Cue) -> void:
 		token.loop("scared")
 		rig.follow(sled[0], 14.0)
 		var length := path.get_baked_length()
-		s.tween().tween_method(func(k: float) -> void:
+		ride.append(s.tween())
+		ride[0].tween_method(func(k: float) -> void:
 			var at := path.sample_baked(k * length)
 			var ahead := path.sample_baked(minf(k * length + 0.6, length + 0.01))
 			sled[0].global_position = at
@@ -368,6 +373,7 @@ func _toboggan(b: Beat, c: Cue) -> void:
 			if Engine.get_process_frames() % 3 == 0:
 				Fx.snow_puff(s, at, 5, 0.6), 0.0, 1.0, 1.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN))
 	c.wait(1.7).do(func() -> void:
+		ride[0].kill() # or its last step tilts the token again
 		Fx.snow_puff(s, sled[0].global_position, 40, 1.1)
 		Sfx.play("land")
 		rig.shake = 0.5
@@ -383,7 +389,7 @@ func _toboggan(b: Beat, c: Cue) -> void:
 
 func _yeti(b: Beat, c: Cue) -> void:
 	var token := _token(b.team)
-	var stand := _beside(b.team, 2.6, -0.2)
+	var stand := _beside(b.team, 2.9, -0.5)
 	var yeti: Array[Actor] = []
 	c.do(func() -> void:
 		rig.close_up(token.global_position + Vector3(1.0, 0.8, 0), 15.0, 0.9)
@@ -392,10 +398,10 @@ func _yeti(b: Beat, c: Cue) -> void:
 	c.do(func() -> void:
 		yeti.append(s.bring("yeti", stand + Vector3(4.0, 0, -0.5)))
 		yeti[0].pop_in()
-		yeti[0].face(token.global_position, 0.01)
+		yeti[0].face(token.global_position, 0.01, 0.5)
 		yeti[0].loop("stomp")
 		token.loop("scared")
-		token.face(stand)
+		token.face(stand, 0.25, 0.4)
 		Fx.snow_puff(s, yeti[0].global_position, 30, 1.0)
 		s.tween().tween_property(yeti[0], "position", stand, 1.0))
 	for i in 2:
@@ -436,7 +442,8 @@ func _wheel(b: Beat, c: Cue) -> void:
 	c.do(func() -> void:
 		var wheel := s.bring("wheel", stand)
 		wheel.pop_in()
-		wheel.face(rig.global_position, 0.01)
+		Models.set_look(wheel, &"studio", 0.75)
+		wheel.face(CameraRig.HOME_EYE, 0.01)
 		_label_wheel(wheel)
 		token.face(stand)
 		Fx.sparkle(s, stand + Vector3.UP * 2)
@@ -622,6 +629,7 @@ func _sleigh(b: Beat, c: Cue) -> void:
 		s.tween().tween_property(token, "global_position", from + Vector3(-2.0, 2.9, 1.8), 0.4)).wait(0.45)
 	c.do(func() -> void:
 		rig.follow(sleigh[0], 21.0)
+		Sfx.play("hooves")
 		token.loop("cheer")
 		_ride(token, sleigh[0], 2.6)
 		var high := maxf(from.y, to.y) + 7.0
@@ -726,7 +734,7 @@ func _raid(b: Beat, c: Cue) -> void:
 		baron[0].act("laugh")
 		Sfx.play("humbug_laugh")).wait(1.8)
 	c.do(func() -> void:
-		baron[0].face(token.global_position)
+		baron[0].face(token.global_position, 0.25, 0.35)
 		baron[0].act("snatch" if b.card == "loot" else "push")).wait(0.5)
 	c.do(func() -> void:
 		Sfx.play("humbug_snatch")
@@ -799,6 +807,7 @@ func _news(news: String) -> void:
 			rig.home(1.0)
 			s.island.black_out(s.life.great_tree())
 			Sfx.play("rumble", 0.8)
+			Sfx.play("gasp")
 		"hijack":
 			var lair := s.life.lair()
 			rig.fly(lair + Vector3(6, 3.2, 13), lair + Vector3(0.4, 1.7, 0), 1.6)

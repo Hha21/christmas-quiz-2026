@@ -2,8 +2,14 @@ class_name Stage
 extends Node3D
 ## The island, the playing pieces and the camera. Follows the match and acts out what happens.
 
+## A token has just come to rest on its team's tile.
+signal landed(team: int)
+
 const TILE_TOP := 0.22
+## The tiles on the wooden bridge over the frozen river.
+const BRIDGE := [27, 28]
 const HOP_SECS := 0.30
+const THROW_HEIGHT := 5.5
 ## Where tokens stand when they share a tile, and how much they shrink to fit.
 const SLOTS: Array[Array] = [[], [Vector2.ZERO], [Vector2(-0.66, 0), Vector2(0.66, 0)],
 	[Vector2(-0.80, 0.25), Vector2(0.80, 0.25), Vector2(0, -0.6)],
@@ -286,10 +292,12 @@ func travel(team: int, path: Array[int], style: String, delay := 0.0) -> void:
 		"thrown":
 			t.tween_callback(token.loop.bind("scared"))
 			t.tween_method(func(k: float) -> void:
-				token.position = points[0].lerp(points[-1], k) + Vector3.UP * 26.0 * k * (1.0 - k)
-				token.rotation.x = k * TAU * 2.0, 0.0, 1.0, secs)
+				# tumble around the middle of the figure, not its feet
+				var spin := Basis(Vector3.RIGHT, -k * TAU * 2.0)
+				token.rotation = spin.get_euler()
+				token.position = points[0].lerp(points[-1], k) + Vector3.UP * (4.0 * THROW_HEIGHT * k * (1.0 - k) + 1.0) - spin * Vector3.UP, 0.0, 1.0, secs)
 			t.tween_callback(func() -> void:
-				token.rotation.x = 0.0
+				token.rotation = Vector3.ZERO
 				Fx.snow_puff(self, token.global_position, 30, 0.9)
 				Sfx.play("land", 0.8))
 		_:
@@ -300,7 +308,8 @@ func travel(team: int, path: Array[int], style: String, delay := 0.0) -> void:
 		token.loop("idle")
 		token.face_front()
 		_bounce_tile(path[-1])
-		settle())
+		settle()
+		landed.emit(token.team))
 
 
 func _hop(t: Tween, token: Token, path: Array[int], points: Array[Vector3], style: String, secs: float) -> void:
@@ -336,7 +345,7 @@ func _slide(t: Tween, token: Token, points: Array[Vector3], style: String, secs:
 func _step_sound(id: int) -> String:
 	if graph.tiles[id].type == "ice":
 		return "hop_ice"
-	return "hop_snow"
+	return "hop_wood" if id in BRIDGE else "hop_snow"
 
 
 ## The tile dips and springs back when somebody lands on it.
