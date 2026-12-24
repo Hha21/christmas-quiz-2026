@@ -11,6 +11,7 @@ const GOLD := Color("#ffc83d")
 const BERRY := Color("#d7263d")
 const RIGHT := Color("#137a43")
 const MUTED := Color("#5b6478")
+const PLUM := Color("#4b2470")
 
 const DISPLAY := preload("res://assets/fonts/LilitaOne-Regular.ttf")
 const BODY_FILE := preload("res://assets/fonts/Nunito.ttf")

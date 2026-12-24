@@ -4,10 +4,13 @@ extends RefCounted
 ## these margins, away from where Zoom puts its toolbar and floating video panel.
 
 const SIDE := 68.0
-const CARD_SIZE := Vector2(344, 168)
+const CARD_SIZE := Vector2(344, 118)
 const CARD_GAP := 16.0
-const CARD_TOP := 854.0
-const PANEL := Rect2(68, 44, 1784, 784)
+const CARD_TOP := 922.0
+## The question card: smaller for plain questions, so the island shows around it.
+const TEXT_PANEL := Rect2(170, 52, 1580, 724)
+const PHOTO_PANEL := Rect2(68, 40, 1784, 784)
+const EVENT_CARD := Rect2(330, 36, 1260, 190)
 
 
 static func card_pos(team: int) -> Vector2:

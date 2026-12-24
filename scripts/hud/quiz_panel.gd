@@ -2,9 +2,11 @@ class_name QuizPanel
 extends Control
 ## The big question card: prompt, photo if there is one, four answers, timer and the fact.
 
-const W := HudLayout.PANEL.size.x
-const H := HudLayout.PANEL.size.y
+## A reminder of this round's special rule.
+const NEWS_NOTES := {"aurora": "Right answers roll two dice", "blizzard": "Blizzard: rolls are 2 less",
+	"hijack": "The Baron's rules: +2 or -2", "power_cut": "3 right to fix the lights"}
 
+var _card: Panel
 var _round: Label
 var _category: Label
 var _clock: Label
@@ -23,10 +25,8 @@ var _ticks: Array[Glyph] = []
 
 
 func _ready() -> void:
-	position = HudLayout.PANEL.position
-	size = HudLayout.PANEL.size
 	mouse_filter = MOUSE_FILTER_IGNORE
-	UiKit.panel(self, Rect2(Vector2.ZERO, size), UiKit.box(UiKit.CREAM, 30))
+	_card = UiKit.panel(self, Rect2(), UiKit.box(UiKit.CREAM, 30))
 	_round = UiKit.label(self, "", Rect2(40, 22, 330, 56), 40, UiKit.BERRY, UiKit.DISPLAY)
 	_category = UiKit.label(self, "", Rect2(330, 22, 480, 56), 34, UiKit.MUTED, UiKit.body(900))
 	_bar_back = UiKit.panel(self, Rect2(820, 40, 420, 22), UiKit.box(Color("#e6dcc6"), 11))
@@ -64,18 +64,27 @@ func _on_question() -> void:
 	var q := GameManager.question
 	var with_photo := not q.image.is_empty()
 	_round.text = "Final round" if GameManager.is_final_round() else "Round %d of %d" % [GameManager.round_no, GameManager.total_rounds]
-	_category.text = QuestionData.CATEGORY_LABELS[q.category]
+	var note: String = NEWS_NOTES.get(GameManager.news, "")
+	_category.text = note if note else QuestionData.CATEGORY_LABELS[q.category]
+	var frame := HudLayout.PHOTO_PANEL if with_photo else HudLayout.TEXT_PANEL
+	var w := frame.size.x
+	_place(self, frame)
+	_place(_card, Rect2(Vector2.ZERO, frame.size))
+	_card.add_theme_stylebox_override("panel", UiKit.box(UiKit.CREAM, 30, 12 if GameManager.news == "hijack" else 0, UiKit.PLUM))
+	_bar_back.position.x = w - 964
+	_bar.position.x = w - 964
+	_clock.position.x = w - 522
 	_photo.visible = with_photo
 	_credit.visible = with_photo
 	_credit.text = "Photo: " + q.credit
 	if with_photo:
 		_photo.show_photo(q)
-	_place(_prompt, Rect2(1072, 96, 672, 176) if with_photo else Rect2(56, 104, W - 112, 216))
-	_place(_fact_box, Rect2(1072, 92, 672, 184) if with_photo else Rect2(40, 640, W - 80, 116))
-	_place(_fact, Rect2(1092, 96, 632, 176) if with_photo else Rect2(68, 644, W - 136, 108))
+	_place(_prompt, Rect2(1072, 96, 672, 176) if with_photo else Rect2(56, 92, w - 112, 200))
+	_place(_fact_box, Rect2(1072, 92, 672, 184) if with_photo else Rect2(40, 592, w - 80, 112))
+	_place(_fact, Rect2(1092, 96, 632, 176) if with_photo else Rect2(68, 596, w - 136, 104))
 	for i in 4:
 		var r := Rect2(1072, 292 + i * 116, 672, 104) if with_photo \
-			else Rect2(40 + (i % 2) * 862, 336 + (i / 2) * 148, 842, 132)
+			else Rect2(40 + (i % 2) * 760, 308 + (i / 2) * 140, 740, 124)
 		_place(_tiles[i], r)
 		var d := 72.0
 		_place(_discs[i], Rect2(r.position + Vector2(20, (r.size.y - d) / 2), Vector2(d, d)))
