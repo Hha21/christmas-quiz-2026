@@ -97,11 +97,11 @@ PROPS = [
     P("ice_arch", 0, 7.5, -7.6, 8, 0.86), P("ice_crystals", 0, 6.0, -8.6), P("ice_crystals", 1, 11.8, -9.0), P("ice_crystals", 2, 12.9, -9.7, 90),
     P("ice_crystals", 0, 18.6, -9.4, 40), P("yeti_cave", 0, 20.4, -13.0, -14, flat=2.9), P("igloo", 0, 18.9, -7.3, -20, 0.85, flat=1.3),
     P("lodge", 0, 22.3, -5.9, -14, 0.92, flat=2.9), P("log_pile", 0, 19.1, -4.7, -10, 0.8), P("slalom_gate", 0, 16.0, -15.5, 0), P("slalom_gate", 1, 17.0, -17.0, 0),
-    P("lift_station", 0, 26.3, -9.6, 10, 0.9, flat=1.8), P("lift_station", 1, 24.6, -18.6, 10, 0.9, flat=1.8, y=16.4), P("lift_pylon", 0, 25.8, -12.6, 10, 0.8), P("lift_pylon", 0, 25.2, -15.6, 10, 0.8),
+    P("lift_station", 0, 26.3, -9.6, 10, 0.9, flat=1.8), P("lift_station", 1, 24.6, -18.6, 10, 0.9, flat=1.8, y=16.4), P("lift_pylon", 0, 25.8, -12.6, 10, 0.8),
     P("lantern", 0, 2.1, -7.5), P("lantern", 0, -1.8, -7.5), P("lantern", 0, 13.9, -5.4), P("lantern", 0, 17.9, -8.2),
     # the summit
     P("workshop", 0, 0.0, -14.9, 0, 1.0, flat=4.6), P("finish_arch", 0, 0.0, -12.0, 0, 0.9), P("stable", 0, 7.4, -14.6, -10, flat=1.8),
-    P("north_pole", 0, 4.5, -13.2), P("lamp_post", 0, -3.2, -10.5, 0, 0.9), P("gift_pile", 1, -2.7, -11.9, 0, 0.9),
+    P("north_pole", 0, 4.5, -13.2), P("gift_pile", 1, -2.7, -11.9, 0, 0.9),
     P("sledge", 0, 9.6, -14.0, 40, 0.8), P("candy_cane", 1, -5.3, -12.6), P("pine_lit", 1, 1.6, -9.0, 0, 0.55), P("pine_lit", 1, -3.4, -13.2, 0, 0.8),
 ]
 # Moving things keep a clear, level spot: name, x, z, radius, height (None = ground)

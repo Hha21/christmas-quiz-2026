@@ -343,7 +343,7 @@ def forest(ground, sizes):
         w, d, _ = L.SIZES.get(p["name"], (0.7, 0.7, 1.0))
         blocks.append((p["x"], p["z"], max(w, d) * 0.5 * p["scale"] * (0.8 if w > 3 else 1.0)))
     blocks += [(x, z, r * 1.15) for x, z, r, _ in L.SPOTS.values()]
-    blocks += [(*L.sign_letter(i), 0.9) for i in range(8)]
+    blocks += [(*L.sign_letter(i), 0.9) for i in range(8)] + [(-3.0, -11.3, 1.7), (-1.8, -9.7, 0.8)]     # the winners' party needs room
     gy, gx = np.gradient(ground.y, ground.xs[1] - ground.xs[0])
     steep = np.hypot(gx, gy)
     out = {}
@@ -389,7 +389,7 @@ def forest(ground, sizes):
         for v, scale in ((rng.choice([2, 3, 4, 4]), rng.uniform(0.85, 1.25)), (rng.choice([1, 2]), rng.uniform(0.8, 1.0)), (0, rng.uniform(0.7, 0.95))):
             w, d, h = sizes[("pine", v)]
             if free(x, z, w * scale / 2) and not L.hides(sight, x, z, y, w * scale, w * scale, h * scale, True).any():
-                add("pine", v, x, z, scale)
+                add("pine", v, x, z, scale, 0.05 + 0.5 * scale * min(slope_at(x, z), 1.2))    # bury the uphill side, so no roots float
                 break
     for name, count, slopes, size in (("rock", 90, (0.55, 3.0), (0.6, 1.3)), ("bush", 46, (0.0, 0.5), (0.7, 1.1)), ("bare_tree", 22, (0.0, 0.7), (0.8, 1.1)), ("stump", 14, (0.0, 0.5), (0.8, 1.1))):
         kinds = [k for k in sizes if k[0] == name]
