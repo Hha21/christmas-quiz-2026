@@ -1,86 +1,76 @@
-"""Lay out the trail and write data/board.json.  Run: python3 tools/board/generate_board.py
-
-The main trail zigzags up the mountain in four rows. Each junction swaps one bend
-(the scenic route) for a shorter, riskier cut across it.
-"""
+"""Write data/board.json from the map in tools/world/layout.py.  Run: python3 tools/board/generate_board.py"""
 import json
 import math
 import os
+import sys
 
-SPACING = 2.45         # distance between tiles
-HALF_WIDTH = 12.5      # the straight rows run from -HALF_WIDTH to +HALF_WIDTH
-ROWS = [9.0, 3.5, -2.0, -7.5]
-OUT = os.path.join(os.path.dirname(__file__), "..", "..", "data", "board.json")
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "world"))
+import layout as L  # noqa: E402
 
-# Effects by position along the main trail. Everything else is a plain tile.
-EFFECTS = {4: "gift", 7: "ice", 16: "gift", 19: "gust", 22: "ice", 25: "drift", 28: "gift", 31: "ice", 34: "gust"}
-JUNCTIONS = [
-    {"row": 0, "tiles": ["ice", "gust", "drift"], "prompt": "Round the lake, or straight across it?",
-     "scenic": "Lakeside Path", "scenic_hint": "Longer, but there are gifts", "scenic_gifts": [1, 3, 5],
-     "short": "Frozen Lake", "short_hint": "3 tiles shorter: ice, wind and a snowdrift"},
-    {"row": 2, "tiles": ["gust", "drift", "ice"], "prompt": "Through the village, or over the pass?",
-     "scenic": "Gingerbread Lane", "scenic_hint": "Longer, but there are gifts", "scenic_gifts": [1, 3, 5],
-     "short": "Blizzard Pass", "short_hint": "3 tiles shorter: wind, a snowdrift and ice"},
-]
-
-
-def trail():
-    pts = []
-    for i, z in enumerate(ROWS):
-        d = 1 if i % 2 == 0 else -1
-        end = 0.0 if i == len(ROWS) - 1 else HALF_WIDTH * d
-        pts += [(-HALF_WIDTH * d + (end + HALF_WIDTH * d) * t / 100, z) for t in range(101)]
-        if i < len(ROWS) - 1:
-            r = (z - ROWS[i + 1]) / 2
-            pts += [(HALF_WIDTH * d + d * r * 0.8 * math.sin(a), z - r + r * math.cos(a))
-                    for a in (math.pi * t / 60 for t in range(1, 60))]
-    pts.append((0.0, -10.2))
-    return pts
-
-
-def resample(pts, step=None, count=None):
-    length = sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
-    n = count or round(length / step)
-    out, need, run = [pts[0]], length / n, 0.0
-    for a, b in zip(pts, pts[1:]):
-        seg = math.dist(a, b)
-        while seg and run + seg >= need * len(out) - 1e-9 and len(out) <= n:
-            t = (need * len(out) - run) / seg
-            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
-        run += seg
-    return out
+OUT = os.path.join(HERE, "..", "..", "data", "board.json")
+# What each tile does, section by section. Shared corners are added separately.
+TYPES = {
+    "start": "start normal present camera humbug cocoa",
+    "market": "normal present cracker wheel present santa cocoa",
+    "ice": "ice snowball ice humbug ice",
+    "mountain": "train present wheel normal snowball normal cracker present normal camera humbug cocoa present "
+                "humbug normal present humbug snowball toboggan wheel present camera santa cracker cocoa humbug",
+    "scenic": "present snowball wheel present yeti",
+    "pass": "ice yeti",
+    "summit": "humbug cracker present finish",
+}
+FORKS = {
+    "fork1": dict(prompt="Through the market, or straight across the lake?", labels=["Market Road", "Frozen Lake"],
+                  hints=["2 tiles longer, with presents and treats", "Shorter, but it's slippery out there"]),
+    "fork2": dict(prompt="Round the mountain, or over Blizzard Pass?", labels=["Mountain Road", "Blizzard Pass"],
+                  hints=["3 tiles longer, with presents on the way", "Shorter, but something hairy lives up there"]),
+}
 
 
 def main():
-    main_pts = resample(trail(), step=SPACING)
-    last = len(main_pts) - 1
-    tiles = [{"id": i, "type": EFFECTS.get(i, "standard"), "pos": [round(x, 2), round(z, 2)],
-              "next": [i + 1] if i < last else []} for i, (x, z) in enumerate(main_pts)]
-    tiles[0]["type"], tiles[last]["type"] = "start", "finish"
-    for j in JUNCTIONS:
-        z0, z1, side = ROWS[j["row"]], ROWS[j["row"] + 1], 1 if j["row"] % 2 == 0 else -1
-        bend = [i for i, (x, z) in enumerate(main_pts) if z1 + 0.05 < z < z0 - 0.05]
-        a = bend[0] - 2
-        b = a + len(j["tiles"]) + 4
-        (ax, az), (bx, bz) = main_pts[a], main_pts[b]
-        # Bow the cut inwards so its tiles stay clear of the main trail.
-        curve = [(ax + (bx - ax) * t - side * 2.2 * math.sin(math.pi * t) ** 1.6, az + (bz - az) * t)
-                 for t in (k / 80 for k in range(81))]
-        cut = resample(curve, count=len(j["tiles"]) + 1)[1:-1]
-        first = len(tiles)
-        for k, ((x, z), kind) in enumerate(zip(cut, j["tiles"])):
-            tiles.append({"id": first + k, "type": kind, "pos": [round(x, 2), round(z, 2)],
-                          "next": [first + k + 1] if k < len(cut) - 1 else [b]})
-        for i in range(a + 1, b):
-            tiles[i]["type"] = "gift" if i - a in j["scenic_gifts"] else "standard"
-        tiles[b]["type"] = "standard"
-        tiles[a].update(type="junction", next=[a + 1, first], prompt=j["prompt"],
-                        labels=[j["scenic"], j["short"]], hints=[j["scenic_hint"], j["short_hint"]])
+    tiles, ids = [], {}
+
+    def add(kind, x, z, y, key):
+        ids[key] = len(tiles)
+        tiles.append({"id": len(tiles), "type": kind, "pos": [round(float(v), 3) for v in (x, y, z)], "next": []})
+
+    for name, corner in (("start", "fork1"), ("market", None), ("ice", "merge1"), ("mountain", "fork2"), ("scenic", None), ("pass", "merge2"), ("summit", None)):
+        pts, kinds = L.section(name), TYPES[name].split()
+        first = 0 if name == "start" else 1
+        want = len(pts) - 1 - first + (1 if name == "summit" else 0)
+        assert len(kinds) == want, f"{name} needs {want} tiles, has {len(kinds)}"
+        for i, kind in enumerate(kinds):
+            add(kind, *pts[first + i], (name, i))
+        if corner:
+            add("fork" if corner.startswith("fork") else "normal", *pts[-1], corner)
+    count = {k: len(v.split()) for k, v in TYPES.items()}
+
+    def link(section, before, after):
+        chain = [before] + [(section, i) for i in range(count[section])] + [after]
+        for a, b in zip(chain, chain[1:]):
+            if a is not None and b is not None:
+                tiles[ids[a]]["next"].append(ids[b])
+    link("start", None, "fork1")
+    link("market", "fork1", "merge1")
+    link("ice", "fork1", "merge1")
+    link("mountain", "merge1", "fork2")
+    link("scenic", "fork2", "merge2")
+    link("pass", "fork2", "merge2")
+    link("summit", "merge2", None)
+    for name, words in FORKS.items():
+        tiles[ids[name]].update(words)
+    # where the train and the toboggan take you
+    tiles[ids[("mountain", 0)]]["to"] = ids[("mountain", 5)]
+    tiles[ids[("mountain", 18)]]["to"] = ids[("mountain", 14)]
     with open(OUT, "w") as f:
-        f.write('{"start": 0, "finish": %d, "tiles": [\n' % last)
+        f.write('{"start": 0, "finish": %d, "tiles": [\n' % ids[("summit", count["summit"] - 1)])
         f.write(",\n".join("  " + json.dumps(t) for t in tiles) + "\n]}\n")
-    gap = min(math.dist(p["pos"], q["pos"]) for p in tiles for q in tiles if p["id"] < q["id"])
-    print(f"{len(tiles)} tiles, main trail {last} steps, closest pair {gap:.2f}")
+    gap = min(math.hypot(p["pos"][0] - q["pos"][0], p["pos"][2] - q["pos"][2]) for p in tiles for q in tiles if p["id"] < q["id"])
+    tally = {}
+    for t in tiles:
+        tally[t["type"]] = tally.get(t["type"], 0) + 1
+    print(len(tiles), "tiles, closest pair %.2f" % gap, tally)
 
 
 main()
