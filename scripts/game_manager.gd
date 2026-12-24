@@ -15,11 +15,12 @@ signal effects_started(plans: Array[MatchRules.MovePlan])
 signal quick_test_changed(on: bool)
 signal toast(text: String)
 
-const SAVE_PATH := "user://autosave.dat"
 const TEAMS_PATH := "res://data/teams.json"
 const TOKENS_PATH := "res://data/tokens.json"
 
 var state := State.TITLE
+## Tests point this somewhere else, so they never touch a real match.
+var save_path := "user://autosave.dat"
 var graph := BoardGraph.new()
 var bank := QuestionBank.new()
 var tokens: Array = []
@@ -116,7 +117,8 @@ func _begin_round() -> void:
 
 func _show_question() -> void:
 	question = order[round_no - 1]
-	bank.mark_used(question)
+	if not quick_test:
+		bank.mark_used(question)
 	time_left = timer_seconds
 	timer_running = timer_seconds > 0.0
 	question_changed.emit()
@@ -369,20 +371,22 @@ func _ai_answer(team: int) -> void:
 
 # ---------------------------------------------------------------- autosave
 func _autosave() -> void:
+	if quick_test:
+		return
 	var data := {"seed": _match_seed, "round": round_no, "rounds": total_rounds, "timer": timer_seconds,
 		"order": order.map(func(q: QuestionData) -> String: return q.id),
 		"teams": teams.map(func(t: TeamState) -> Dictionary: return t.to_dict())}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f:
 		f.store_var(data)
 
 
 func has_autosave() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return FileAccess.file_exists(save_path)
 
 
 func resume_match() -> void:
-	var data: Dictionary = FileAccess.open(SAVE_PATH, FileAccess.READ).get_var()
+	var data: Dictionary = FileAccess.open(save_path, FileAccess.READ).get_var()
 	order.clear()
 	for id: String in data["order"]:
 		var q := bank.by_id(id)
@@ -399,5 +403,5 @@ func resume_match() -> void:
 
 
 func _forget_autosave() -> void:
-	if has_autosave():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	if has_autosave() and not quick_test:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
