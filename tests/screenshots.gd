@@ -1,16 +1,36 @@
 extends Node
-## Walks through a match with fixed inputs, checks key behaviour, and saves a picture of each screen.
+## Plays the game the way a host would, with real key presses, checks what happens and saves pictures.
+## tests/run_all.sh runs the parts side by side.
+
+const Staging := preload("res://tests/staging.gd")
 
 var folder := ""
-## 0 runs everything. 1, 2 or 3 runs just that part.
-var part := 0
+var part := 1
+var stage: Stage
 var _n := 0
 var _failures := 0
 
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
-	_run()
+	Settings.remember = false
+	Settings.mayhem = 0
+	GameManager.bank.remember_used = false
+	GameManager.save_path = "user://test_tour_%d.dat" % part
+	stage = get_node("../Stage")
+	await _wait(0.5)
+	match part:
+		1:
+			await _opening_and_first_round()
+		2:
+			await _photos_routes_and_saving()
+		3:
+			await _words_and_final_round()
+		4, 5, 6:
+			await _every_event(part - 4, 3)
+	MatchSave.forget(GameManager.save_path)
+	print("TOUR PART %d DONE in %d s, %d failures" % [part, Time.get_ticks_msec() / 1000.0, _failures])
+	get_tree().quit(1 if _failures else 0)
 
 
 func _check(ok: bool, what: String) -> void:
@@ -34,24 +54,37 @@ func _type(text: String) -> void:
 
 
 func _wait(secs: float) -> void:
-	await get_tree().create_timer(secs).timeout
+	await get_tree().create_timer(secs, true, false, true).timeout
 
 
+## Saves a picture, and checks that no words on it are cut off.
 func _shot(label: String) -> void:
 	for l: Label in get_tree().root.find_children("*", "Label", true, false):
 		if l.is_visible_in_tree() and l.get_visible_line_count() < l.get_line_count():
 			_check(false, "Text is cut off on '%s': %s" % [label, l.text])
 	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	img.save_png("%s/%02d_%s.png" % [folder, _n, label])
+	get_viewport().get_texture().get_image().save_png("%s/%d%02d_%s.png" % [folder, part, _n, label])
 	_n += 1
 
 
-func _until(state: GameManager.State) -> void:
-	Engine.time_scale = 3.0
-	while GameManager.state != state:
+## Runs the game at four times the speed until it reaches a state, as the host does with Space.
+func _until(states: Array, limit := 40.0) -> bool:
+	var started := Time.get_ticks_msec()
+	while GameManager.state not in states:
+		if GameManager.is_waiting():
+			GameManager.choose(GameManager.beat.options[0] if GameManager.beat.options else 1)
+		elif GameManager.is_busy():
+			GameManager.hurry()
+		if Time.get_ticks_msec() - started > limit * 1000.0:
+			return false
 		await get_tree().process_frame
-	Engine.time_scale = 1.0
+	return true
+
+
+func _start_match(skip_opening := true) -> void:
+	GameManager.start_match()
+	if skip_opening:
+		await _key(KEY_SPACE)
 
 
 func _use(id: String) -> void:
@@ -60,30 +93,36 @@ func _use(id: String) -> void:
 	await get_tree().process_frame
 
 
-func _run() -> void:
-	GameManager.bank.remember_used = false
-	GameManager.save_path = "user://test_tour_%d.dat" % part
-	await _wait(0.5)
-	if part in [0, 1]:
-		await _part_one()
-	if part in [0, 2]:
-		await _part_two()
-	if part in [0, 3]:
-		await _part_three()
-	print("TOUR PART %d DONE, %d failures" % [part, _failures])
-	get_tree().quit(1 if _failures else 0)
+## Every token must stand upright on its own team's tile, at full size. Returns what is wrong, or "".
+func _misplaced() -> String:
+	for t in stage.tokens:
+		var team := GameManager.teams[t.team]
+		var off := t.global_position.distance_to(stage.top_of(team.tile))
+		if t.tile != team.tile or off > 1.7 or not t.visible or t.scale.x < 0.6 or absf(t.rotation.x) + absf(t.rotation.z) > 0.02:
+			return "(%s is on %d, should be on %d, %.1f away, size %.2f)" % [team.name, t.tile, team.tile, off, t.scale.x]
+	return ""
 
 
-## Title, setup, a full first round and Undo.
-func _part_one() -> void:
+func _scores() -> Array:
+	return GameManager.teams.map(func(t: TeamState) -> Dictionary: return t.to_dict())
+
+
+# ---------------------------------------------------------------- part 1
+func _opening_and_first_round() -> void:
 	var S := GameManager.State
+	await _wait(0.5)
 	await _shot("title")
 	GameManager.open_setup()
 	await _wait(0.2)
 	await _shot("setup")
-	GameManager.start_match()
+	await _start_match(false)
+	await _wait(4.6)
+	await _shot("opening")
+	await _key(KEY_SPACE)
+	await _wait(0.1)
+	_check(GameManager.state == S.ROUND_QUIZ and _misplaced() == "", "Space skips the opening %s" % _misplaced())
 	await _use("odd_cleopatra")
-	await _wait(0.3)
+	await _wait(2.2)
 	await _shot("question")
 	await _key(KEY_T)
 	_check(not GameManager.timer_running, "T pauses the timer")
@@ -105,7 +144,7 @@ func _part_one() -> void:
 	_check(GameManager.all_answered() and GameManager.teams[4].pick == TeamState.NO_ANSWER, "X means no answer")
 	await _key(KEY_ENTER)
 	_check(GameManager.state == S.REVEAL_ANSWER and GameManager.teams[0].correct == 1, "Enter reveals")
-	await _wait(0.2)
+	await _wait(0.4)
 	await _shot("reveal")
 	await _key(KEY_U)
 	_check(GameManager.state == S.HOST_INPUT_LOCK and GameManager.teams[0].correct == 0, "U takes the round back")
@@ -115,27 +154,33 @@ func _part_one() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_SPACE)
 	_check(GameManager.state == S.ROLL_AND_MOVE, "Space rolls the dice")
-	await _wait(1.35)
+	await _wait(1.7)
 	await _shot("dice")
 	var dice := GameManager.plans.map(func(p: MatchRules.MovePlan) -> Array: return p.dice)
-	await _until(S.NEXT_TURN)
-	await _wait(0.4)
-	await _shot("after_move")
+	# take the round back while tokens are still in the air
+	await _wait(1.4)
 	await _key(KEY_U)
-	_check(GameManager.teams.all(func(t: TeamState) -> bool: return t.tile == 0), "U undoes a finished move")
+	await _wait(0.1)
+	_check(GameManager.teams.all(func(t: TeamState) -> bool: return t.tile == 0) and _misplaced() == "", "U works while tokens are moving %s" % _misplaced())
 	await _key(KEY_ENTER)
 	await _key(KEY_SPACE)
 	_check(dice == GameManager.plans.map(func(p: MatchRules.MovePlan) -> Array: return p.dice), "Dice are the same after undo")
-	await _until(S.NEXT_TURN)
-
-## A photo question, the route screen, autosave and the results.
-func _part_two() -> void:
-	var S := GameManager.State
-	if part == 2:
-		_n = 8
-		GameManager.start_match()
-		GameManager.go(S.NEXT_TURN)
+	_check(await _until([S.NEXT_TURN]), "The first round finishes")
+	await _wait(1.6)
+	await _shot("after_move")
+	_check(_misplaced() == "", "Tokens match the score %s" % _misplaced())
+	var ended := _scores()
+	await _key(KEY_U)
+	await _key(KEY_ENTER)
 	await _key(KEY_SPACE)
+	await _until([S.NEXT_TURN])
+	_check(ended == _scores(), "The whole round plays out the same after undo")
+
+
+# ---------------------------------------------------------------- part 2
+func _photos_routes_and_saving() -> void:
+	var S := GameManager.State
+	await _start_match()
 	await _use("photo_bryggen")
 	await _shot("photo_start")
 	GameManager.time_left = 18.0
@@ -146,14 +191,16 @@ func _part_two() -> void:
 	await _key(KEY_ENTER)
 	await _wait(0.2)
 	await _shot("photo_reveal")
-	# Put teams beside the two junctions to test the route screen.
+	# put the teams beside the two junctions, to test the route screen
 	var graph := GameManager.graph
 	var forks := graph.tiles.keys().filter(func(id: int) -> bool: return graph.tiles[id].next.size() > 1)
 	for i in 5:
-		GameManager.teams[i].tile = [forks[0] - 1, forks[0], forks[0] - 2, forks[1], forks[1] - 1][i]
-		GameManager.teams[i].trail = [GameManager.teams[i].tile] as Array[int]
-		GameManager.teams[i].streak = 2
-		GameManager.teams[i].pick = GameManager.question.correct_index
+		var t := GameManager.teams[i]
+		t.reset(graph.start_id)
+		t.tile = [forks[0] - 1, forks[0], forks[0] - 2, forks[1], forks[1] - 1][i]
+		t.trail = [t.tile] as Array[int]
+		t.pick = GameManager.question.correct_index
+	GameManager.board_reset.emit()
 	await _key(KEY_SPACE)
 	_check(GameManager.state == S.CHOOSE_PATH and GameManager.pending_routes.size() == 5, "Teams near a fork choose a route")
 	await _type("AB")
@@ -162,40 +209,61 @@ func _part_two() -> void:
 	await _type("BAB")
 	await _key(KEY_SPACE)
 	_check(GameManager.teams[1].trail.any(func(id: int) -> bool: return id == graph.tiles[forks[0]].next[1]), "Route B takes the shortcut")
-	await _wait(2.6)
-	await _shot("moving")
-	await _until(S.NEXT_TURN)
-	var saved := GameManager.teams.map(func(t: TeamState) -> int: return t.tile)
+	await _until([S.NEXT_TURN])
+	await _wait(0.1)
+	_check(_misplaced() == "", "Tokens match the score after the fork %s" % _misplaced())
 	await _key(KEY_SPACE)
+	_check(GameManager.has_autosave(), "The match is saved at the start of each round")
+	var before := _scores()
+	var round_before := GameManager.round_no
+	for t in GameManager.teams:
+		t.reset(graph.start_id)
+	GameManager.go(S.TITLE)
+	stage.show_time.title()
+	await _wait(0.3)
 	GameManager.resume_match()
-	_check(GameManager.round_no == 3 and saved == GameManager.teams.map(func(t: TeamState) -> int: return t.tile), "Autosave brings the match back")
+	await _wait(0.3)
+	_check(GameManager.round_no == round_before and before == _scores(), "Carry on brings the match back")
+	_check(_misplaced() == "", "Tokens stand where the save says %s" % _misplaced())
 	var old := GameManager.question.id
 	await _key(KEY_N)
 	_check(GameManager.question.id != old, "N swaps the question")
-	GameManager.teams[2].tile = GameManager.graph.finish_id
+	GameManager.teams[2].tile = graph.finish_id
 	GameManager.go(S.NEXT_TURN)
 	await _wait(0.2)
 	await _key(KEY_SPACE)
-	_check(GameManager.state == S.GAME_OVER, "Reaching the workshop ends the game")
-	await _wait(0.4)
+	_check(GameManager.state == S.GAME_OVER and not GameManager.has_autosave(), "Reaching the workshop ends the game and clears the save")
+	await _wait(3.6)
 	await _shot("results")
+	GameManager.open_setup()
+	await _wait(0.4)
+	await _shot("play_again")
+	await _start_match()
+	await _wait(0.1)
+	_check(GameManager.round_no == 1 and _misplaced() == "", "Play again starts afresh %s" % _misplaced())
 
-## Every question must fit its boxes, and the final round must handle two dice each.
-func _part_three() -> void:
+
+# ---------------------------------------------------------------- part 3
+func _words_and_final_round() -> void:
 	var S := GameManager.State
-	_n = 14
-	GameManager.start_match()
-	var panel: QuizPanel = get_tree().root.find_children("*", "QuizPanel", true, false)[0]
+	await _start_match()
+	var quiz: QuizPanel = get_tree().root.find_children("*", "QuizPanel", true, false)[0]
 	var too_long: PackedStringArray = []
 	for q in GameManager.bank.questions:
 		GameManager.order[0] = q
 		GameManager._show_question()
-		for l: Label in [panel._prompt, panel._fact] + panel._texts:
-			var need := l.get_theme_font("font").get_multiline_string_size(l.text, l.horizontal_alignment,
-				l.size.x, l.get_theme_font_size("font_size"), -1, TextServer.BREAK_WORD_BOUND | TextServer.BREAK_MANDATORY)
-			if need.y > l.size.y or need.x > l.size.x + 1.0:
+		for l: Label in [quiz._prompt, quiz._fact] + quiz._texts:
+			if not _fits(l):
 				too_long.append("%s: %s" % [q.id, l.text])
 	_check(too_long.is_empty(), "All %d questions fit on screen %s" % [GameManager.bank.questions.size(), too_long])
+	too_long.clear()
+	var card: EventPanel = get_tree().root.find_children("*", "EventPanel", true, false)[0]
+	var lines := _every_line()
+	for line in lines:
+		card._say(line)
+		if not _fits(card._text):
+			too_long.append(line)
+	_check(too_long.is_empty(), "All %d event lines fit on their card %s" % [lines.size(), too_long])
 	GameManager.round_no = GameManager.total_rounds
 	await _use("trad_mari")
 	GameManager.go(S.ROUND_QUIZ)
@@ -214,10 +282,77 @@ func _part_three() -> void:
 	if GameManager.state == S.CHOOSE_PATH:
 		await _key(KEY_SPACE)
 	_check(GameManager.plans[0].dice.size() == 2, "The final round uses two dice")
-	await _wait(1.5)
+	await _wait(1.9)
 	await _shot("double_dice")
-	await _wait(2.0)
-	print("frames per second: %d on %s" % [Engine.get_frames_per_second(), RenderingServer.get_video_adapter_name()])
-	await _until(S.NEXT_TURN)
+	await _until([S.NEXT_TURN])
 	await _key(KEY_SPACE)
 	_check(GameManager.state == S.GAME_OVER, "The match ends after the last round")
+
+
+func _fits(l: Label) -> bool:
+	var need := l.get_theme_font("font").get_multiline_string_size(l.text, l.horizontal_alignment,
+		l.size.x, l.get_theme_font_size("font_size"), -1, TextServer.BREAK_WORD_BOUND | TextServer.BREAK_MANDATORY)
+	return need.y <= l.size.y and need.x <= l.size.x + 1.0
+
+
+## Every sentence an event card can show, with the longest team names allowed.
+func _every_line() -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var names := GameManager.teams.map(func(t: TeamState) -> String: return t.name)
+	for t in GameManager.teams:
+		t.name = "The Woolwiches".left(12)
+	for list: String in GameManager._words:
+		for w: Dictionary in GameManager._words[list]:
+			if list == "jokes":
+				lines.append_array([w["ask"], w["answer"]])
+				continue
+			var b := Beat.new()
+			b.kind = "camera" if list == "dares" else "scavenger"
+			b.team = 0
+			b.words = w
+			lines.append(EventWords.opening(b))
+	for name in Staging.everything():
+		var b := Beat.new()
+		b.kind = name.get_slice(":", 0)
+		b.card = name.get_slice(":", 1) if ":" in name else ""
+		b.team = 0
+		b.other = 1
+		b.choice = 1
+		b.words = {"text": ""}
+		lines.append_array([EventWords.opening(b), EventWords.result(b)])
+	for i in names.size():
+		GameManager.teams[i].name = names[i]
+	return lines
+
+
+# ---------------------------------------------------------------- parts 4 to 6
+## Acts out every event, answers whatever it asks with a key press, and checks how it ends.
+func _every_event(share: int, shares: int) -> void:
+	var S := GameManager.State
+	await _start_match()
+	var names := Staging.everything()
+	for i in names.size():
+		if i % shares != share:
+			continue
+		var kind := names[i].get_slice(":", 0)
+		var card := names[i].get_slice(":", 1) if ":" in names[i] else ""
+		Staging.place_teams(kind, card)
+		Staging.start(kind, card)
+		if GameManager.is_waiting():
+			await _wait(0.7)
+			await _shot(names[i].replace(":", "_") + "_ask")
+			await _key({"yes": KEY_Y, "no": KEY_N, "nobody": KEY_N}.get(card, KEY_2))
+			_check(not GameManager.is_waiting(), "%s takes the host's answer" % names[i])
+		var news := kind in Events.NEWS
+		if news and not Events.is_instant(kind):
+			await _wait(1.2)
+			await _shot(kind)
+			await _key(KEY_SPACE)
+			_check(GameManager.state == S.ROUND_QUIZ, "%s leads to the question" % kind)
+			GameManager.go(S.NEXT_TURN)
+			await get_tree().process_frame
+			continue
+		var ended := await _until([S.ROUND_QUIZ if news else S.NEXT_TURN], 20.0)
+		await _wait(0.1)
+		var wrong := _misplaced()
+		_check(ended and wrong.is_empty() and stage._props.is_empty(), "%s ends tidily %s" % [names[i], wrong])
