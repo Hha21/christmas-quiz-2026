@@ -116,8 +116,8 @@ body { background: #0e1a33; }
 			<div id="status-notice"></div>
 		</div>
 
-		<script>const PIECES = ["part-00-3170f7d429.bin", "part-01-2ea542f925.bin", "part-02-e8215cf97d.bin", "part-03-5f00a33168.bin", "part-04-881542e76f.bin", "part-05-6b96d9fd8a.bin", "part-06-2d8c3a67bc.bin", "part-07-1fd1c5d6b7.bin", "part-08-498f786904.bin", "part-09-faea6df89d.bin", "part-10-55dbd6fc46.bin", "part-11-4a68548b43.bin"];
-// Fetches the big game file as small pieces, three at a time. A dropped connection only repeats one piece.
+		<script>const PIECES = {"index.pck": ["part-00-cec7fd3146.bin", "part-01-2ea542f925.bin", "part-02-522b013822.bin", "part-03-58303352d3.bin", "part-04-ffed349499.bin", "part-05-35c9b407d5.bin", "part-06-a103603edd.bin", "part-07-59ce21c62f.bin", "part-08-a9b30a2095.bin", "part-09-0187df754f.bin", "part-10-a906828d60.bin", "part-11-e9da6b7502.bin"], "index.wasm": ["part-00-b7daef0495.bin", "part-01-50e735364a.bin", "part-02-9cdb0ac203.bin", "part-03-790d6290bf.bin", "part-04-b23ee0842a.bin", "part-05-99a8063cdc.bin", "part-06-a743c3021a.bin", "part-07-dc279da758.bin", "part-08-63c05be60c.bin"]};
+// Fetches the two big files as small pieces, three at a time. A dropped connection only repeats one piece.
 // tools/web/build.sh fills in PIECES.
 (() => {
 	const plain = window.fetch;
@@ -135,25 +135,27 @@ body { background: #0e1a33; }
 		}
 	}
 	window.fetch = (what, options) => {
-		if (!String(what.url || what).endsWith('index.pck')) return plain(what, options);
+		const name = String(what.url || what).split('/').pop();
+		if (!PIECES[name]) return plain(what, options);
+		const parts = PIECES[name];
 		const jobs = [];
 		let at = 0;
 		return Promise.resolve(new Response(new ReadableStream({
 			async pull(out) {
-				if (at >= PIECES.length) return out.close();
-				for (let i = at; i < Math.min(at + 3, PIECES.length); i++) {
-					if (!jobs[i]) (jobs[i] = piece(PIECES[i])).catch(() => {});
+				if (at >= parts.length) return out.close();
+				for (let i = at; i < Math.min(at + 3, parts.length); i++) {
+					if (!jobs[i]) (jobs[i] = piece(parts[i])).catch(() => {});
 				}
 				out.enqueue(await jobs[at]);
 				jobs[at++] = null;
 			},
-		})));
+		}), { headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } }));
 	};
 })();
 </script>
 <script src="index.js" onerror="setTimeout(() => location.reload(), 2000)"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":44560440,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":44560424,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
