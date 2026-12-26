@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays many matches with no graphics, to check the rules and the pacing.
 ## Run: godot-4 --headless --path . --script tests/simulate.gd -- --level=1
-## Without --level it plays all three mayhem levels, one after the other.
+## Without --level it plays all three mayhem levels, one after the other. --teams=2 to 5 sets how many play.
 
 const MATCHES := 1500
 const ROUNDS := 12
@@ -11,6 +11,7 @@ var words: Dictionary
 var tally := {}
 var moved := {}
 var played := 0
+var team_count := 5
 
 
 func _init() -> void:
@@ -31,6 +32,8 @@ func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--level="):
 			levels = [int(arg.trim_prefix("--level="))]
+		elif arg.begins_with("--teams="):
+			team_count = int(arg.trim_prefix("--teams="))
 	for level: int in levels:
 		_play(level, bank, rng)
 	if played == MATCHES * levels.size():
@@ -59,7 +62,7 @@ func _play(level: int, bank: QuestionBank, rng: RandomNumberGenerator) -> void:
 			homes[order[i].home] = true
 		var teams: Array[TeamState] = []
 		var skill: Array[float] = []
-		for i in 5:
+		for i in team_count:
 			var t := TeamState.new()
 			t.reset(graph.start_id)
 			for id in graph.tiles:
@@ -76,14 +79,14 @@ func _play(level: int, bank: QuestionBank, rng: RandomNumberGenerator) -> void:
 			if news and Events.is_instant(news):
 				beats += _event(news, -1, teams, m, r, rng)
 			var right: Array[bool] = []
-			for i in 5:
+			for i in team_count:
 				right.append(rng.randf() < skill[i])
 				teams[i].streak = teams[i].streak + 1 if right[i] else 0
 				teams[i].correct += int(right[i])
-			var saved := right.count(true) >= Events.LIGHTS_NEEDED
+			var saved := right.count(true) >= Events.lights_needed(team_count)
 			var windy := MatchRules.tailwinds(graph, teams)
 			var plans: Array[MatchRules.MovePlan] = []
-			for i in 5:
+			for i in team_count:
 				var before := teams[i].tile
 				var p := MatchRules.roll(graph, teams[i], i, right[i], m, r, r == ROUNDS, news, saved, windy[i])
 				assert(p.path.size() <= p.steps and (p.path or before == graph.finish_id or before == graph.start_id))
@@ -106,11 +109,11 @@ func _play(level: int, bank: QuestionBank, rng: RandomNumberGenerator) -> void:
 			route_wins[w % 2] += 1
 		skilled += int(teams[win[0]].correct >= teams.map(func(t: TeamState) -> int: return t.correct).max() - 1)
 		var rank := MatchRules.ranking(graph, teams)
-		gap += graph.steps_to_finish(teams[rank[4]].tile) - graph.steps_to_finish(teams[rank[0]].tile)
+		gap += graph.steps_to_finish(teams[rank[-1]].tile) - graph.steps_to_finish(teams[rank[0]].tile)
 	ends.sort()
 	print("\nMayhem level %d. Last round played: %s" % [level, ends])
 	print("  events per round %.1f, leader changes per match %.1f, average gap first to last %.1f" % [beats / float(rounds), leads / float(MATCHES), gap / float(MATCHES)])
-	print("  shared wins %.0f%%, wins per long-route team %.0f, per short-cut team %.0f" % [100.0 * shared / MATCHES, route_wins[0] / 3.0, route_wins[1] / 2.0])
+	print("  shared wins %.0f%%, wins per long-route team %.0f, per short-cut team %.0f" % [100.0 * shared / MATCHES, route_wins[0] / float(ceili(team_count / 2.0)), route_wins[1] / float(team_count / 2)])
 	print("  winner was within one answer of the best quizzer: %.0f%%" % [100.0 * skilled / MATCHES])
 	if level == 1:
 		var lines: PackedStringArray = []

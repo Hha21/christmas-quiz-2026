@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+#include "res://assets/shaders/screen.gdshaderinc"
 // The dome of the snow globe: almost invisible in the middle, bright at the rim, with a soft window reflected in it.
 uniform float strength = 1.0;
 varying vec3 out_dir;
@@ -25,6 +26,6 @@ void fragment() {
 	float lower = smoothstep(0.75, 1.0, length(n)) * smoothstep(0.1, -0.7, n.y);
 	vec3 c = mix(vec3(0.55, 0.75, 1.0), vec3(1.0, 0.72, 0.42), smoothstep(0.2, -0.8, n.y)) * (rim * 0.75 + lower * 0.25);
 	c += vec3(1.0, 0.93, 0.80) * max(window, 0.0) * 0.55 + vec3(1.0, 0.85, 0.6) * glint * 0.8;
-	ALBEDO = c * 1.2;
+	ALBEDO = on_screen(c * 1.2);
 	ALPHA = clamp(rim * 0.55 + max(window, 0.0) * 0.26 + glint * 0.5 + 0.015, 0.0, 1.0) * strength;
 }

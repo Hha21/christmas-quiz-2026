@@ -26,10 +26,13 @@ signal quick_test_changed(on: bool)
 signal toast(text: String)
 
 const TEAMS_PATH := "res://data/teams.json"
+## Used by copies made for sharing, which leave out our own teams.
+const PUBLIC_TEAMS_PATH := "res://data/teams_public.json"
 const TOKENS_PATH := "res://data/tokens.json"
 const WORDS_PATH := "res://data/challenges.json"
 ## If a scene on the board ever takes longer than this, carry on without it.
 const STUCK_AFTER := 25.0
+const FEWEST_TEAMS := 2
 const UNDOABLE: Array[State] = [State.REVEAL_ANSWER, State.CHOOSE_PATH, State.ROLL_AND_MOVE, State.OBSTACLE_EFFECT, State.NEXT_TURN]
 
 var state := State.TITLE
@@ -79,13 +82,8 @@ func _ready() -> void:
 		push_warning(e)
 	_words = JSON.parse_string(FileAccess.get_file_as_string(WORDS_PATH))
 	tokens = JSON.parse_string(FileAccess.get_file_as_string(TOKENS_PATH))["tokens"]
-	for d: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(TEAMS_PATH))["teams"]:
-		var t := TeamState.new()
-		t.name = d["name"]
-		t.place = d["place"]
-		t.token = int(d["token"])
-		t.reset(graph.start_id)
-		teams.append(t)
+	if not _use_teams(Settings.teams):
+		use_first_teams()
 	total_rounds = Settings.rounds
 	timer_seconds = Settings.timer
 
@@ -102,6 +100,71 @@ func _process(delta: float) -> void:
 		if _auto_wait <= 0.0:
 			_auto_wait = 1.2
 			_auto_step()
+
+
+# ---------------------------------------------------------------- who is playing
+## The teams a new copy of the game starts with.
+func use_first_teams() -> void:
+	var path := TEAMS_PATH if FileAccess.file_exists(TEAMS_PATH) else PUBLIC_TEAMS_PATH
+	_use_teams(JSON.parse_string(FileAccess.get_file_as_string(path))["teams"])
+
+
+## Returns false, and changes nothing, if the list could not make a match.
+func _use_teams(list: Array) -> bool:
+	var fresh: Array[TeamState] = []
+	var taken := {}
+	for d: Variant in list:
+		if d is not Dictionary:
+			return false
+		var token := int(d.get("token", -1))
+		if token < 0 or token >= tokens.size() or taken.has(token):
+			return false
+		taken[token] = true
+		var t := TeamState.new()
+		t.name = str(d.get("name", ""))
+		t.place = str(d.get("place", ""))
+		t.token = token
+		t.is_ai = bool(d.get("is_ai", false))
+		t.reset(graph.start_id)
+		fresh.append(t)
+	if fresh.size() < FEWEST_TEAMS:
+		return false
+	teams = fresh
+	return true
+
+
+func can_add_team() -> bool:
+	return state == State.SETUP_PLAYERS and teams.size() < tokens.size()
+
+
+## A new team gets the first token nobody has, and is called after it until someone types a name.
+func add_team() -> void:
+	if not can_add_team():
+		return
+	var t := TeamState.new()
+	while teams.any(func(other: TeamState) -> bool: return other.token == t.token):
+		t.token += 1
+	t.name = tokens[t.token]["label"]
+	t.reset(graph.start_id)
+	teams.append(t)
+
+
+func can_remove_team() -> bool:
+	return state == State.SETUP_PLAYERS and teams.size() > FEWEST_TEAMS
+
+
+func remove_team(team: int) -> void:
+	if can_remove_team():
+		teams.remove_at(team)
+
+
+func _remember_teams() -> void:
+	for t in teams:
+		t.name = t.name.strip_edges()
+		if t.name.is_empty():
+			t.name = tokens[t.token]["label"]
+	Settings.put("teams", teams.map(func(t: TeamState) -> Dictionary:
+		return {"name": t.name, "place": t.place, "token": t.token, "is_ai": t.is_ai}))
 
 
 func color_of(team: int) -> Color:
@@ -136,6 +199,7 @@ func open_setup() -> void:
 
 
 func start_match() -> void:
+	_remember_teams()
 	_match_seed = _rng.randi()
 	total_rounds = Settings.rounds
 	timer_seconds = Settings.timer
@@ -385,7 +449,7 @@ func _roll() -> void:
 	_route_picks.clear()
 	plans.clear()
 	var windy := MatchRules.tailwinds(graph, teams)
-	var lights_saved := right_answers() >= Events.LIGHTS_NEEDED
+	var lights_saved := right_answers() >= Events.lights_needed(teams.size())
 	for i in teams.size():
 		plans.append(MatchRules.roll(graph, teams[i], i, _was_correct(teams[i]),
 			_match_seed, round_no, is_final_round(), news, lights_saved, windy[i]))

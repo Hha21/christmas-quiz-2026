@@ -1,5 +1,9 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#else
 render_mode ambient_light_disabled;
+#endif
 #include "res://assets/shaders/world_light.gdshaderinc"
 
 // Vertex data written by build_world.py. CUSTOM0: baked sky light and the kind of surface.
@@ -49,4 +53,7 @@ void fragment() {
 		EMISSION = ALBEDO * light + surroundings(r, clamp(warm, 0.0, 1.0)) * (0.10 + 0.9 * edge) * shine * (0.25 + seen);
 	}
 	EMISSION = min(max(EMISSION, vec3(0.0)), vec3(8.0)); // a broken normal must not turn into a blinding dot
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = on_screen(EMISSION + ALBEDO * moonlight(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)));
+#endif
 }

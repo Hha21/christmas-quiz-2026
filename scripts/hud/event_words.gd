@@ -69,7 +69,7 @@ static func opening(b: Beat) -> String:
 		"scavenger":
 			return "First team to show the camera %s!" % b.words["text"]
 		"power_cut":
-			return "The lights are out! Get %d right answers between you to bring them back, with 1 extra step for everyone." % Events.LIGHTS_NEEDED
+			return "The lights are out! Get %d right answers between you to bring them back, with 1 extra step for everyone." % Events.lights_needed(GameManager.teams.size())
 		"raid":
 			return "He's after the leader. Look out, %s." % _name(b.other)
 	return ""

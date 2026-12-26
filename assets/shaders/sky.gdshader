@@ -1,4 +1,5 @@
 shader_type sky;
+#include "res://assets/shaders/screen.gdshaderinc"
 // Evening over the island. The camera looks down at the board, so the horizon sits far below level
 // and the aurora hangs low enough to be seen above the mountains.
 uniform float horizon = -0.42;
@@ -76,5 +77,5 @@ void sky() {
 	vec2 face = vec2(dot(dir, normalize(cross(moon, vec3(0.0, 1.0, 0.0)))), dir.y - moon.y) * 24.0;
 	float seas = smoothstep(0.42, 0.66, texture(detail, face * 0.16 + 0.31).r);
 	c += vec3(1.0, 0.95, 0.82) * smoothstep(0.99915, 0.9994, m) * mix(0.62, 0.38, seas) + vec3(0.45, 0.55, 0.85) * pow(max(m, 0.0), 260.0) * 0.22;
-	COLOR = mix(c, bokeh(dir), room);
+	COLOR = on_screen(mix(c, bokeh(dir), room));
 }

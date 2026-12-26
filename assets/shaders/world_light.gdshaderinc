@@ -1,5 +1,7 @@
 // The island's light. Cycles baked two layers: the evening sky, and every lamp and window.
 // The game can dim either one, or let the lamps spread outwards as a wave from one spot.
+#include "res://assets/shaders/screen.gdshaderinc"
+
 global uniform sampler2D ground_sky : repeat_disable, filter_linear_mipmap;
 global uniform sampler2D ground_lamps : repeat_disable, filter_linear_mipmap;
 global uniform vec3 sky_tint;

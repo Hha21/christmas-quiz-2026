@@ -15,8 +15,8 @@ func _ready() -> void:
 	UiKit.button(self, "New game", Rect2(116, 790, 340, 104), UiKit.BERRY, Color.WHITE, 50).pressed.connect(GameManager.open_setup)
 	if GameManager.has_autosave():
 		UiKit.button(self, "Carry on last game", Rect2(476, 790, 380, 104), UiKit.CREAM, UiKit.INK, 36).pressed.connect(GameManager.resume_match)
-	var hint := UiKit.label(self, "F11: full screen     M: mute", Rect2(116, 912, 700, 44), 26, Color.WHITE)
-	hint.modulate.a = 0.8
+	var credits := UiKit.button(self, "Credits", Rect2(116, 916, 170, 48), UiKit.NIGHT, Color.WHITE, 26)
+	credits.pressed.connect(func() -> void: get_parent().add_child(CreditsPanel.new()))
 
 
 func _word(text: String, rect: Rect2, color: Color) -> void:

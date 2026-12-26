@@ -18,6 +18,7 @@ func _ready() -> void:
 	GameManager.bank.remember_used = false
 	GameManager.save_path = "user://test_tour_%d.dat" % part
 	stage = get_node("../Stage")
+	GameManager.use_first_teams()
 	await _wait(0.5)
 	match part:
 		1:
@@ -28,6 +29,8 @@ func _ready() -> void:
 			await _words_and_final_round()
 		4, 5, 6:
 			await _every_event(part - 4, 3)
+		7, 8, 9:
+			await _mouse_only(part - 5)
 	MatchSave.forget(GameManager.save_path)
 	print("TOUR PART %d DONE in %d s, %d failures" % [part, Time.get_ticks_msec() / 1000.0, _failures])
 	get_tree().quit(1 if _failures else 0)
@@ -356,3 +359,96 @@ func _every_event(share: int, shares: int) -> void:
 		await _wait(0.1)
 		var wrong := _misplaced()
 		_check(ended and wrong.is_empty() and stage._props.is_empty(), "%s ends tidily %s" % [names[i], wrong])
+
+
+# ---------------------------------------------------------------- part 7
+func _click(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = get_viewport().get_screen_transform() * at
+		e.global_position = e.position
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## Clicks the button that starts with these words. Returns false if there is none to click.
+func _press(words: String) -> bool:
+	for b: Button in get_tree().root.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and not b.is_queued_for_deletion() and b.text.begins_with(words):
+			await _click(b.get_global_rect().get_center())
+			return true
+	return false
+
+
+func _remove_buttons() -> Array:
+	return get_tree().root.find_children("*", "Button", true, false).filter(func(b: Button) -> bool:
+		return b.tooltip_text == "Remove this team" and not b.is_queued_for_deletion())
+
+
+## Adds and removes teams, then plays a whole match without touching a key.
+func _mouse_only(size: int) -> void:
+	await _press("Credits")
+	await _wait(0.2)
+	await _shot("credits")
+	_check(await _press("Back"), "The credits open and close")
+	await _press("New game")
+	_check(not await _press("+  Add a team") and GameManager.teams.size() == 5, "Five teams is the most")
+	for i in 3:
+		await _click(_remove_buttons()[0].get_global_rect().get_center())
+	_check(GameManager.teams.size() == 2 and _remove_buttons().is_empty(), "Two teams is the fewest")
+	while GameManager.teams.size() < size:
+		await _press("+  Add a team")
+	var tokens := {}
+	for t in GameManager.teams:
+		tokens[t.token] = true
+	_check(tokens.size() == size, "%d teams have %d different tokens" % [size, size])
+	await _wait(0.1)
+	await _shot("setup")
+	Settings.rounds = 6
+	Settings.timer = 0
+	Settings.mayhem = 2
+	await _press("Start the game")
+	_check(stage.tokens.size() == size and get_tree().root.find_children("*", "TeamCard", true, false).size() == size, "%d tokens and %d cards" % [size, size])
+	_check(await _click_through(), "A match of %d teams can be played with only the mouse" % size)
+	_check(Settings.teams.size() == size, "The %d teams are remembered" % size)
+	await _wait(1.0)
+	await _shot("results")
+	_check(await _press("Play again") and GameManager.teams.size() == size, "Play again goes back to the same teams")
+	await _press("+  Add a team")
+	await _press("Start the game")
+	await _press("Skip")
+	_check(stage.tokens.size() == size + 1 and _misplaced() == "", "A team can join for the next match %s" % _misplaced())
+
+
+func _click_through() -> bool:
+	var S := GameManager.State
+	var started := Time.get_ticks_msec()
+	var seen := {}
+	while GameManager.state != S.GAME_OVER:
+		if Time.get_ticks_msec() - started > 80000:
+			print("Too slow: in round %d, %s" % [GameManager.round_no, S.keys()[GameManager.state]])
+			return false
+		if GameManager.is_busy() and GameManager.state != S.INTRO:
+			Engine.time_scale = 14.0
+			await get_tree().process_frame
+			continue
+		if not seen.has(GameManager.state):
+			seen[GameManager.state] = true
+			await _wait(0.1)
+			await _shot(S.keys()[GameManager.state].to_lower())
+		if GameManager.is_waiting():
+			var other: int = GameManager.beat.options[-1] if GameManager.beat.options else 0
+			if not await _press("%d  " % (other + 1)):
+				await _press("They did it!")
+		elif GameManager.state == S.HOST_INPUT_LOCK and not GameManager.all_answered():
+			var quiz: QuizPanel = get_tree().root.find_children("*", "QuizPanel", true, false)[0]
+			await _click(quiz._taps[(GameManager.round_no + GameManager.cursor) % 4].get_global_rect().get_center())
+		elif GameManager.state == S.CHOOSE_PATH and GameManager.route_pick(GameManager.cursor) < 0:
+			var routes := get_tree().root.find_children("*", "RoutePanel", true, false)[0].find_children("*", "Button", true, false)
+			await _click(routes[GameManager.pending_routes.find(GameManager.cursor) * 2 + 1].get_global_rect().get_center())
+		else:
+			await _press(Hud.NEXT.get(GameManager.state, ""))
+	return true

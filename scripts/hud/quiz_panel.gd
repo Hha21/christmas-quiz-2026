@@ -4,7 +4,7 @@ extends Control
 
 ## A reminder of this round's special rule.
 const NEWS_NOTES := {"aurora": "Right answers roll two dice", "blizzard": "Blizzard: rolls are 2 less",
-	"hijack": "The Baron's rules: +2 or -2", "power_cut": "3 right to fix the lights"}
+	"hijack": "The Baron's rules: +2 or -2", "power_cut": "%d right to fix the lights"}
 
 var _card: Panel
 var _round: Label
@@ -23,6 +23,7 @@ var _discs: Array[Panel] = []
 var _letters: Array[Label] = []
 var _texts: Array[Label] = []
 var _ticks: Array[Glyph] = []
+var _taps: Array[Button] = []
 
 
 func _ready() -> void:
@@ -50,6 +51,10 @@ func _ready() -> void:
 		g.size = Vector2(48, 48)
 		add_child(g)
 		_ticks.append(g)
+		var tap := UiKit.button(self, "", Rect2(), Color(UiKit.INK, 0.0), UiKit.INK)
+		tap.add_theme_stylebox_override("hover", UiKit.box(Color(UiKit.GOLD, 0.0), 20, 6, UiKit.GOLD))
+		tap.pressed.connect(GameManager.type_answer.bind(i))
+		_taps.append(tap)
 	hide()
 	GameManager.question_changed.connect(_on_question)
 	GameManager.timer_changed.connect(_on_timer)
@@ -66,6 +71,8 @@ func _on_question() -> void:
 	var with_photo := not q.image.is_empty()
 	_round.text = "Final round" if GameManager.is_final_round() else "Round %d of %d" % [GameManager.round_no, GameManager.total_rounds]
 	var note: String = NEWS_NOTES.get(GameManager.news, "")
+	if GameManager.news == "power_cut":
+		note = note % Events.lights_needed(GameManager.teams.size())
 	_category.text = note if note else QuestionData.CATEGORY_LABELS[q.category]
 	var frame := HudLayout.PHOTO_PANEL if with_photo else HudLayout.TEXT_PANEL
 	var w := frame.size.x
@@ -87,6 +94,7 @@ func _on_question() -> void:
 		var r := Rect2(1072, 292 + i * 116, 672, 104) if with_photo \
 			else Rect2(40 + (i % 2) * 760, 308 + (i / 2) * 140, 740, 124)
 		_place(_tiles[i], r)
+		_place(_taps[i], r)
 		var d := 72.0
 		_place(_discs[i], Rect2(r.position + Vector2(20, (r.size.y - d) / 2), Vector2(d, d)))
 		_place(_letters[i], Rect2(_discs[i].position, Vector2(d, d)))
@@ -111,6 +119,7 @@ func _on_state(state: GameManager.State) -> void:
 	if state != S.ROUND_QUIZ:
 		_photo.reveal = 1.0
 	for i in 4:
+		_taps[i].visible = state == S.HOST_INPUT_LOCK
 		var right: bool = show and i == GameManager.question.correct_index
 		var faded: bool = show and not right
 		_tiles[i].add_theme_stylebox_override("panel", UiKit.box(UiKit.RIGHT if right else UiKit.PAPER, 20, 0 if right else 3, UiKit.LINE))

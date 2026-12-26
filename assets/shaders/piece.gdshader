@@ -1,5 +1,9 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#else
 render_mode ambient_light_disabled;
+#endif
 #include "res://assets/shaders/world_light.gdshaderinc"
 
 // Everything that moves: tokens, tiles, characters, the train. It borrows the ground's baked light
@@ -31,7 +35,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 base = tinted ? tint.rgb * clamp(COLOR.r / 0.672, 0.0, 1.0) : COLOR.rgb;
+	vec3 base = tinted ? paint(tint.rgb) * clamp(COLOR.r / 0.672, 0.0, 1.0) : COLOR.rgb;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	if (glow > 0.0) {
 		float beat = 0.9 + 0.1 * sin(TIME * (2.0 + grain * 4.0) + grain * 20.0);
@@ -48,6 +52,9 @@ void fragment() {
 		EMISSION += (sky_tint * 0.55 + vec3(0.20, 0.13, 0.06) * warm) * edge * 0.45; // a soft rim, so figures stand out
 	}
 	EMISSION = min(max(EMISSION, vec3(0.0)), vec3(8.0)); // a broken normal must not turn into a blinding dot
-	EMISSION = mix(EMISSION, flash.rgb * 1.4, flash.a);
+	EMISSION = mix(EMISSION, paint(flash.rgb) * 1.4, flash.a);
 	ALBEDO = mix(ALBEDO, vec3(0.0), flash.a);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = on_screen(EMISSION + ALBEDO * moonlight(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)));
+#endif
 }

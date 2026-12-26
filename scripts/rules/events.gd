@@ -7,8 +7,11 @@ const TILE_EVENTS: PackedStringArray = ["present", "humbug", "snowball", "train"
 	"wheel", "camera", "cracker", "cocoa", "ice", "santa"]
 const WEDGES: PackedStringArray = ["forward3", "present", "jackpot", "rivals", "back2", "presents2", "everyone", "overtake"]
 const NEWS: PackedStringArray = ["aurora", "shake", "hijack", "flypast", "blizzard", "scavenger", "power_cut", "raid"]
-## Teams that must answer correctly to bring the lights back in a power cut.
-const LIGHTS_NEEDED := 3
+
+
+## How many teams must answer correctly to bring the lights back in a power cut: 3 of 5, or both of 2.
+static func lights_needed(teams: int) -> int:
+	return ceili(teams * 0.6)
 
 
 # ---------------------------------------------------------------- drawing
