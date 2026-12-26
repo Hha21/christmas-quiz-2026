@@ -132,7 +132,9 @@ godot-4 --path . --resolution 320x180 --script tools/world/render_icons.gd
 
 ## A version for web browsers
 
-`tools/web/build.sh /path/to/Godot_v4.8-stable_linux.x86_64` makes a version that plays in a browser, on a computer, tablet or phone, with nothing to install. It ends up in `.shots/web/site`, and zipped in `.shots/web/festive-trail-web.zip`, ready for any web host. It needs the standard Godot with its export templates, because the C# edition can't export to the web.
+**Play it at <https://hha21.github.io/christmas-quiz-2026/>.** The first visit downloads about 55 MB.
+
+`tools/web/build.sh /path/to/Godot_v4.8-stable_linux.x86_64` makes a version that plays in a browser, on a computer, tablet or phone, with nothing to install. It ends up in `.shots/web/site`, and zipped in `.shots/web/festive-trail-web.zip`, ready for any web host. `tools/web/publish.sh` puts it online: it pushes the files to the `gh-pages` branch, which GitHub serves. It needs the standard Godot with its export templates, because the C# edition can't export to the web.
 
 The browser version leaves out `data/teams.json` and starts with the teams in `data/teams_public.json`. Browsers have a simpler renderer, so `assets/shaders/screen.gdshaderinc` does the colour work there. It has no moon shadows or firework light on the snow, and it starts with the Simple picture.
 
