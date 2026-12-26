@@ -99,7 +99,7 @@ The setup screen has the match length, the timer, **Surprises** (Calm turns the 
 
 ## Changing things
 
-**Teams** are set on the setup screen: add, remove or rename them there, from two teams to five. The game remembers the teams from the last match. A fresh copy starts with those in `data/teams.json`.
+**Teams** are set on the setup screen: add, remove or rename them there, from two teams to five. The game remembers the teams from the last match. A fresh copy starts with those in `data/teams_public.json`. To start with your own, copy that file to `data/teams.json` and edit it. Git ignores that one, so your names stay on your computer.
 
 **Dares, treasure hunts and cracker jokes** are in `data/challenges.json`.
 

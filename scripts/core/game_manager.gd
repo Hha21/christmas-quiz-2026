@@ -25,8 +25,8 @@ signal shout(word: String)
 signal quick_test_changed(on: bool)
 signal toast(text: String)
 
+## Your own teams, if you make this file. Git ignores it, so they stay on your computer.
 const TEAMS_PATH := "res://data/teams.json"
-## Used by copies made for sharing, which leave out our own teams.
 const PUBLIC_TEAMS_PATH := "res://data/teams_public.json"
 const TOKENS_PATH := "res://data/tokens.json"
 const WORDS_PATH := "res://data/challenges.json"

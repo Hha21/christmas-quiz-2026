@@ -18,6 +18,7 @@ var folder := "res://.shots/acts"
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	Settings.remember = false
+	Staging.five_teams()
 	GameManager.bank.remember_used = false
 	GameManager.save_path = "user://test_acts_%d.dat" % OS.get_process_id()
 	await get_tree().create_timer(0.6).timeout

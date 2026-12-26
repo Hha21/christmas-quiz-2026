@@ -18,7 +18,7 @@ func _ready() -> void:
 	GameManager.bank.remember_used = false
 	GameManager.save_path = "user://test_tour_%d.dat" % part
 	stage = get_node("../Stage")
-	GameManager.use_first_teams()
+	Staging.five_teams()
 	await _wait(0.5)
 	match part:
 		1:

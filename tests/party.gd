@@ -19,12 +19,14 @@ var _last_caption := ""
 
 func _ready() -> void:
 	Settings.remember = false
+	preload("res://tests/staging.gd").five_teams()
 	Settings.rounds = 6
 	Settings.timer = 0
 	Settings.mayhem = 2
 	Settings.cameras = true
 	Settings.graphics = 0
 	GameManager.bank.remember_used = false
+	GameManager.bank._used.clear() # or questions from earlier games would change this one
 	GameManager.save_path = "user://party.dat"
 	GameManager._rng.seed = SEED
 	_layer.layer = 50
