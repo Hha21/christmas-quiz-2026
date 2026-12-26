@@ -31,6 +31,8 @@ var acts: Acts
 var _last_state := GameManager.State.TITLE
 var _scene: Array[Tween] = []
 var _props: Array[Node] = []
+var _sharpness := 1.0
+var _slow_checks := 0
 
 
 func _ready() -> void:
@@ -49,6 +51,12 @@ func _ready() -> void:
 	_fit_picture()
 	get_viewport().size_changed.connect(_fit_picture)
 	Settings.changed.connect(_fit_picture)
+	if OS.has_feature("web"):
+		var clock := Timer.new()
+		clock.wait_time = 2.5
+		clock.autostart = true
+		clock.timeout.connect(_keep_smooth)
+		add_child(clock)
 	GameManager.match_started.connect(_set_out_tokens)
 	GameManager.board_reset.connect(reset)
 	GameManager.move_started.connect(_on_move)
@@ -59,11 +67,23 @@ func _ready() -> void:
 	show_time.title()
 
 
+## In a browser, a slow phone or laptop gets a softer picture instead of a jerky one.
+func _keep_smooth() -> void:
+	if get_window().has_focus() and Engine.get_frames_per_second() < 26.0 and Engine.time_scale == 1.0:
+		_slow_checks += 1
+		if _slow_checks >= 2 and _sharpness > 0.5:
+			_slow_checks = 0
+			_sharpness -= 0.17
+			_fit_picture()
+	else:
+		_slow_checks = 0
+
+
 ## Never draw the 3D picture at more than about 1080p: a video call can't show more, and it saves the graphics card.
 func _fit_picture() -> void:
 	var tall := float(get_viewport().get_window().size.y)
 	var simple := Settings.graphics == 1
-	get_viewport().scaling_3d_scale = clampf((800.0 if simple else 1080.0) / tall, 0.4, 1.0)
+	get_viewport().scaling_3d_scale = clampf((800.0 if simple else 1080.0) * _sharpness / tall, 0.25, 1.0)
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if simple else Viewport.MSAA_4X
 	island.moon.shadow_enabled = not simple
 

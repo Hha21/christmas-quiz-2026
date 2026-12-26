@@ -9,7 +9,10 @@ cd "$(dirname "$0")/../.."
 root=$PWD
 copy=$(mktemp -d)
 trap 'rm -rf "${copy:?}"' EXIT
-git ls-files -co --exclude-standard | grep -vE '^(docs|tests|tools)/|^data/teams\.json$|^\.skills\.json$' | tar -cf - -T - | tar -xf - -C "$copy"
+git ls-files -co --exclude-standard | grep -vE '^(docs|tests|tools)/|^data/teams\.json$|^\.skills\.json$' | while read -r f; do [ -e "$f" ] && echo "$f"; done | tar -cf - -T - | tar -xf - -C "$copy"
+# photos and the ground can lose a little detail, which makes the download far smaller
+sed -i 's/^compress\/mode=0/compress\/mode=1/; s/^compress\/lossy_quality=.*/compress\/lossy_quality=0.85/' \
+  "$copy"/assets/photos/*.import "$copy"/assets/world/ground_colour.png.import "$copy"/assets/world/ground_normal.png.import
 rm -rf "$root/.shots/web/site"
 mkdir -p "$root/.shots/web/site"
 "$godot" --headless --path "$copy" --import > "$root/.shots/web/build.log" 2>&1

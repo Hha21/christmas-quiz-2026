@@ -390,6 +390,10 @@ func _remove_buttons() -> Array:
 
 ## Adds and removes teams, then plays a whole match without touching a key.
 func _mouse_only(size: int) -> void:
+	await _press("How to play")
+	await _wait(0.2)
+	await _shot("how_to_play")
+	_check(await _press("Back"), "How to play opens and closes")
 	await _press("Credits")
 	await _wait(0.2)
 	await _shot("credits")

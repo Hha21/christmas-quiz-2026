@@ -15,8 +15,10 @@ func _ready() -> void:
 	UiKit.button(self, "New game", Rect2(116, 790, 340, 104), UiKit.BERRY, Color.WHITE, 50).pressed.connect(GameManager.open_setup)
 	if GameManager.has_autosave():
 		UiKit.button(self, "Carry on last game", Rect2(476, 790, 380, 104), UiKit.CREAM, UiKit.INK, 36).pressed.connect(GameManager.resume_match)
-	var credits := UiKit.button(self, "Credits", Rect2(116, 916, 170, 48), UiKit.NIGHT, Color.WHITE, 26)
-	credits.pressed.connect(func() -> void: get_parent().add_child(CreditsPanel.new()))
+	UiKit.button(self, "How to play", Rect2(116, 916, 220, 56), UiKit.NIGHT, Color.WHITE, 28).pressed.connect(func() -> void:
+		get_parent().add_child(ReadingPanel.how_to_play()))
+	UiKit.button(self, "Credits", Rect2(352, 916, 160, 56), UiKit.NIGHT, Color.WHITE, 28).pressed.connect(func() -> void:
+		get_parent().add_child(ReadingPanel.credits()))
 
 
 func _word(text: String, rect: Rect2, color: Color) -> void:

@@ -15,7 +15,8 @@ var mayhem := 1
 var cameras := true
 var music := 0.5
 var sound := 0.8
-var graphics := 0
+## Browsers have less power to spare, so they start with Simple.
+var graphics := 1 if OS.has_feature("web") else 0
 ## Name, place, token and is_ai of each team in the last match. Empty before the first one.
 var teams: Array = []
 ## Tests turn this off, so they never touch the real settings.

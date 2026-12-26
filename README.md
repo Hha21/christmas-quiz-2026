@@ -1,6 +1,6 @@
 # Festive Trail
 
-A Christmas quiz board game for five teams, played over Zoom inside a giant snow globe. One person hosts and shares their screen. Nobody else installs anything.
+A Christmas quiz board game for two to five teams, played over Zoom inside a giant snow globe. One person hosts and shares their screen. Nobody else installs anything.
 
 Everyone answers the same question. Teams that get it right roll a die and climb the mountain, and most tiles have something waiting on them. First to Santa's workshop wins. Allow 30 to 40 minutes for 12 rounds.
 
@@ -19,7 +19,7 @@ The first start takes up to a minute while Godot prepares the island.
 
 1. Read the question out. Photos start zoomed in and pull back as the timer runs.
 2. Press **Space**. The screen counts down "3, 2, 1, SHOW!" and everyone holds up their answer at once.
-3. Type the five answers in the order of the cards, for example `BACDA`. The screen only shows who is locked in.
+3. Click each team's answer in the order of the cards, or type them, for example `BACDA`. The screen only shows who is locked in.
 4. Press **Enter** to reveal the answer, then **Space** to roll the dice.
 5. If a team is near a fork, ask which way they want to go and type `A` or `B` for each.
 6. Watch what happens. Some tiles ask you something, such as who gets the snowball. The line at the bottom always says which keys to press.
@@ -29,7 +29,7 @@ The first start takes up to a minute while Godot prepares the island.
 | Space or Enter | Do the next thing. During a scene it speeds things up |
 | A to D | Answer for the highlighted team |
 | X | That team didn't answer |
-| 1 to 5 | Pick a team when a tile asks for one |
+| 1 to 5, or click | Pick a team when a tile asks for one |
 | Y / N | Say whether a team did their dare |
 | Backspace | Clear the last answer |
 | Left / Right, or click a card | Choose which team to enter |
@@ -99,7 +99,7 @@ The setup screen has the match length, the timer, **Surprises** (Calm turns the 
 
 ## Changing things
 
-**Teams** are in `data/teams.json`. You can also edit them on the setup screen for one match.
+**Teams** are set on the setup screen: add, remove or rename them there, from two teams to five. The game remembers the teams from the last match. A fresh copy starts with those in `data/teams.json`.
 
 **Dares, treasure hunts and cracker jokes** are in `data/challenges.json`.
 
@@ -129,6 +129,12 @@ blender -b --python tools/world/build_world.py -- bake            # about 5 minu
 godot-4 --headless --path . --script tools/world/import_world.gd
 godot-4 --path . --resolution 320x180 --script tools/world/render_icons.gd
 ```
+
+## A version for web browsers
+
+`tools/web/build.sh /path/to/Godot_v4.8-stable_linux.x86_64` makes a version that plays in a browser, on a computer, tablet or phone, with nothing to install. It ends up in `.shots/web/site`, and zipped in `.shots/web/festive-trail-web.zip`, ready for any web host. It needs the standard Godot with its export templates, because the C# edition can't export to the web.
+
+The browser version leaves out `data/teams.json` and starts with the teams in `data/teams_public.json`. Browsers have a simpler renderer, so `assets/shaders/screen.gdshaderinc` does the colour work there. It has no moon shadows or firework light on the snow, and it starts with the Simple picture.
 
 ## Tests
 
