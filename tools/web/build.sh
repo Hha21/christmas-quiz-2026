@@ -27,18 +27,21 @@ if grep -E "SCRIPT ERROR|Parse Error|^ERROR" "$root/.shots/web/build.log"; then 
 cd "$root/.shots/web/site"
 # small pieces, named after their contents so that a browser never mixes an old one with a new one
 python3 - "$root/tools/web/pieces.js" <<'PY'
-import hashlib, json, os, sys
+import gzip, hashlib, json, os, sys
 SIZE = 4_000_000
-data = open('index.pck', 'rb').read()
-names = []
-for at in range(0, len(data), SIZE):
-    part = data[at:at + SIZE]
-    names.append(f'part-{len(names):02d}-{hashlib.sha256(part).hexdigest()[:10]}.bin')
-    open(names[-1], 'wb').write(part)
-os.remove('index.pck')
+pieces, packed = {}, 0
+for name in ('index.pck', 'index.wasm'):
+    data = open(name, 'rb').read()
+    pieces[name] = []
+    for at in range(0, len(data), SIZE):
+        part = data[at:at + SIZE]
+        packed += len(gzip.compress(part, 6)) # web hosts compress them on the way out
+        pieces[name].append(f'part-{len(pieces[name]):02d}-{hashlib.sha256(part).hexdigest()[:10]}.bin')
+        open(pieces[name][-1], 'wb').write(part)
+    os.remove(name)
 page = open('index.html').read()
-total = round((len(data) + 9_700_000) / 1e6 / 5) * 5
-script = '<script>const PIECES = ' + json.dumps(names) + ';\n' + open(sys.argv[1]).read() + '</script>\n'
+total = round(packed / 1e6 / 5) * 5
+script = '<script>const PIECES = ' + json.dumps(pieces) + ';\n' + open(sys.argv[1]).read() + '</script>\n'
 assert page.count('<script src="index.js">') == 1 and page.count('ABOUT_MB') == 1
 page = page.replace('<script src="index.js">', script + '<script src="index.js" onerror="setTimeout(() => location.reload(), 2000)">').replace('ABOUT_MB', f'{total} MB')
 open('index.html', 'w').write(page)
