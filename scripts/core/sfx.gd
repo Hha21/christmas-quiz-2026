@@ -27,6 +27,8 @@ func _ready() -> void:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())  # fireworks, cheers and music can all land at once
+	if OS.has_feature("web"):
+		AudioServer.set_bus_volume_db(0, -3.0)  # browsers skip the limiter, so leave some room
 	var list: Variant = JSON.parse_string(FileAccess.get_file_as_string(LIST_PATH))
 	if list is Dictionary:
 		_cues = list["sfx"]

@@ -1,0 +1,7 @@
+{
+  "teams": [
+    {"name": "Bauble", "place": "", "token": 0},
+    {"name": "Star", "place": "", "token": 1},
+    {"name": "Snowman", "place": "", "token": 2}
+  ]
+}

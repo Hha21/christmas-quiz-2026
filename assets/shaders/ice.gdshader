@@ -1,5 +1,9 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#else
 render_mode ambient_light_disabled;
+#endif
 #include "res://assets/shaders/world_light.gdshaderinc"
 
 uniform sampler2D detail : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -55,4 +59,7 @@ void fragment() {
 	}
 	vec3 mirror = surroundings(r, 0.25 * warm) * 1.2 + streak * 0.55 * warm;
 	EMISSION = ALBEDO * light + mirror * fresnel * (1.0 - dusting * 0.85);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = on_screen(EMISSION + ALBEDO * moonlight(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)));
+#endif
 }

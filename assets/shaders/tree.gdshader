@@ -1,5 +1,9 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#else
 render_mode ambient_light_disabled;
+#endif
 #include "res://assets/shaders/world_light.gdshaderinc"
 
 // One copy per tree. INSTANCE_CUSTOM: lamp light at its foot (square root), and a phase for the wind.
@@ -21,4 +25,7 @@ void fragment() {
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.15;
 	EMISSION = ALBEDO * light;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = on_screen(EMISSION + ALBEDO * moonlight(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)));
+#endif
 }

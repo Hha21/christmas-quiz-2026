@@ -31,7 +31,7 @@ func roll(team: int, dice: Array[int], delay: float) -> void:
 		var lean := Basis.from_euler(Vector3(deg_to_rad(14), deg_to_rad(-16), 0))
 		var facing := lean * Basis.from_euler(SHOW[dice[i]] * (PI / 180.0))
 		var axis := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-0.6, 0.6)).normalized()
-		var tween := create_tween()
+		var tween := die.create_tween() # stops if the die is cleared away in mid air
 		tween.tween_interval(delay + i * 0.12)
 		tween.tween_method(func(t: float) -> void:
 			var up := 1.0 - (1.0 - t) * (1.0 - t)

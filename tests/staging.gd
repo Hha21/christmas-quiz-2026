@@ -18,6 +18,12 @@ static func everything() -> PackedStringArray:
 	return all
 
 
+## The tests need five teams, whoever played last.
+static func five_teams() -> void:
+	GameManager._use_teams(range(5).map(func(i: int) -> Dictionary:
+		return {"name": GameManager.tokens[i]["label"], "place": "Test %d" % (i + 1), "token": i}))
+
+
 ## The first team stands on a tile of this kind and the others are spread around it.
 static func place_teams(kind: String, card := "") -> void:
 	var graph := GameManager.graph

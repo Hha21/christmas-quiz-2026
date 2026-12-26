@@ -12,13 +12,21 @@ var _names: Array[Label] = []
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	_make()
+	GameManager.match_started.connect(_make)
+
+
+func _make() -> void:
+	for old in _tags:
+		old.free()
+	_tags.clear()
+	_names.clear()
 	for i in GameManager.teams.size():
 		var tag := UiKit.panel(self, Rect2(Vector2.ZERO, SIZE), StyleBoxEmpty.new())
 		var l := UiKit.label(tag, "", Rect2(Vector2.ZERO, SIZE), 25, Color.WHITE, UiKit.DISPLAY, HORIZONTAL_ALIGNMENT_CENTER)
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_tags.append(tag)
 		_names.append(l)
-	GameManager.match_started.connect(_paint)
 	_paint()
 
 

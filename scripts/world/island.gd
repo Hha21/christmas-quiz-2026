@@ -7,6 +7,9 @@ const FOLDER := "res://assets/world/"
 const SHADERS := "res://assets/shaders/%s.gdshader"
 const NIGHT := Vector3(0.085, 0.150, 0.360)
 
+## True in web browsers, which have a simpler renderer.
+static var in_browser_style := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
 var environment := Environment.new()
 var moon := DirectionalLight3D.new()
 var sky := ShaderMaterial.new()
@@ -59,11 +62,13 @@ func _plant(name: String, spots: Array, material: Material) -> void:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
+	many.use_colors = true # browsers draw the trees black without a colour for each one
 	many.mesh = load(FOLDER + name + ".res")
 	many.instance_count = spots.size()
 	for i in spots.size():
 		var s: Array = spots[i]
 		many.set_instance_transform(i, Transform3D(Basis(Vector3.UP, s[3]).scaled(Vector3.ONE * float(s[4])), Vector3(s[0], s[1], s[2])))
+		many.set_instance_color(i, Color.WHITE)
 		many.set_instance_custom_data(i, Color(sqrt(s[5] / 3.0), sqrt(s[6] / 3.0), sqrt(s[7] / 3.0), fmod(i * 0.618, 1.0)))
 	var node := MultiMeshInstance3D.new()
 	node.name = name
@@ -99,6 +104,12 @@ func _build_sky(detail: Texture2D) -> void:
 	environment.adjustment_enabled = true
 	environment.adjustment_contrast = 1.06
 	environment.adjustment_saturation = 1.18
+	if in_browser_style:
+		# the shaders do this part themselves (see screen.gdshaderinc)
+		environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		environment.tonemap_exposure = 1.0
+		environment.adjustment_enabled = false
+		environment.fog_light_color = Color(0.06, 0.13, 0.34)
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
@@ -109,6 +120,7 @@ func _build_sky(detail: Texture2D) -> void:
 	moon.shadow_blur = 1.2
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	moon.directional_shadow_max_distance = 95.0
+	moon.visible = not in_browser_style
 	add_child(moon)
 	moon.look_at_from_position(Vector3(14, 26, 12), Vector3.ZERO)
 

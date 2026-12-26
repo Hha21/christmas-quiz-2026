@@ -1,9 +1,0 @@
-{
-  "teams": [
-    {"name": "EBA", "place": "China", "token": 0},
-    {"name": "MR", "place": "Namibia", "token": 1},
-    {"name": "CAAJ", "place": "Switzerland", "token": 2},
-    {"name": "DGmC", "place": "UK", "token": 3},
-    {"name": "EK", "place": "UK", "token": 4}
-  ]
-}

@@ -14,7 +14,9 @@ const EVENT_CARD := Rect2(330, 36, 1260, 190)
 
 
 static func card_pos(team: int) -> Vector2:
-	return Vector2(SIDE + team * (CARD_SIZE.x + CARD_GAP), CARD_TOP)
+	var step := CARD_SIZE.x + CARD_GAP
+	var wide := GameManager.teams.size() * step - CARD_GAP
+	return Vector2((1920.0 - wide) / 2 + team * step, CARD_TOP)
 
 
 static func card_center(team: int) -> Vector2:

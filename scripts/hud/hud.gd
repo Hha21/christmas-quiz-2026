@@ -2,16 +2,25 @@ class_name Hud
 extends CanvasLayer
 ## Puts the screens together, reads the host's keys, and shows banners and hints.
 
-const HINTS := {
-	GameManager.State.INTRO: "Space: skip",
-	GameManager.State.NEWS_FLASH: "Space: on to the question",
-	GameManager.State.ROUND_QUIZ: "Space: call for answers     T: pause timer     N: swap question     M: mute",
-	GameManager.State.HOST_INPUT_LOCK: "Type A to D for each team, X for no answer     Backspace: undo     Enter: reveal",
-	GameManager.State.REVEAL_ANSWER: "Space: roll the dice     U: fix an answer",
-	GameManager.State.CHOOSE_PATH: "Type A or B for each team     Space: roll the dice     U: fix an answer",
-	GameManager.State.ROLL_AND_MOVE: "Space: speed up     U: undo this round",
-	GameManager.State.OBSTACLE_EFFECT: "Space: speed up     U: undo this round",
-	GameManager.State.NEXT_TURN: "Space: carry on     U: undo this round",
+## The main button, which does the same as Space.
+const NEXT := {
+	GameManager.State.INTRO: "Skip",
+	GameManager.State.NEWS_FLASH: "On to the question",
+	GameManager.State.ROUND_QUIZ: "Call for answers",
+	GameManager.State.HOST_INPUT_LOCK: "Reveal",
+	GameManager.State.REVEAL_ANSWER: "Roll the dice",
+	GameManager.State.CHOOSE_PATH: "Roll the dice",
+	GameManager.State.NEXT_TURN: "Carry on",
+}
+## Smaller buttons along the bottom edge, and the key that does the same.
+const EXTRAS := {
+	GameManager.State.ROUND_QUIZ: {KEY_T: "T: pause timer", KEY_N: "N: swap question"},
+	GameManager.State.HOST_INPUT_LOCK: {KEY_X: "X: no answer", KEY_BACKSPACE: "Backspace: undo"},
+	GameManager.State.REVEAL_ANSWER: {KEY_U: "U: fix an answer"},
+	GameManager.State.CHOOSE_PATH: {KEY_U: "U: fix an answer"},
+	GameManager.State.ROLL_AND_MOVE: {KEY_SPACE: "Space: speed up", KEY_U: "U: undo this round"},
+	GameManager.State.OBSTACLE_EFFECT: {KEY_SPACE: "Space: speed up", KEY_U: "U: undo this round"},
+	GameManager.State.NEXT_TURN: {KEY_U: "U: undo this round"},
 }
 
 var stage: Stage
@@ -23,6 +32,8 @@ var _results: ResultsPanel
 var _banner: Panel
 var _banner_text: Label
 var _hint: Label
+var _next: Button
+var _extras: Control
 var _shout: Label
 var _shout_back: ColorRect
 var _toast: Label
@@ -30,6 +41,7 @@ var _shout_tween: Tween
 var _toast_tween: Tween
 var _mute: Button
 var _quick: Button
+var _full: Button
 var _answers := 0
 
 
@@ -42,9 +54,8 @@ func _ready() -> void:
 	tags.stage = stage
 	_cards = _layer()
 	_cards.add_child(tags)
-	for i in GameManager.teams.size():
-		_cards.add_child(TeamCard.new(i, stage))
-	_hint = UiKit.label(_root, "", Rect2(HudLayout.SIDE, 1042, 1360, 36), 24, Color.WHITE, UiKit.body(800))
+	_deal_cards()
+	_hint = UiKit.label(_root, "", Rect2(HudLayout.SIDE, 1042, 1200, 36), 24, Color.WHITE, UiKit.body(800))
 	_hint.add_theme_constant_override("outline_size", 8)
 	_hint.add_theme_color_override("font_outline_color", UiKit.NIGHT)
 	_banner = UiKit.panel(_root, Rect2(68, 44, 900, 96), UiKit.box(UiKit.CREAM, 26))
@@ -59,15 +70,26 @@ func _ready() -> void:
 	_root.add_child(_results)
 	_build_shouts()
 	_build_tools()
+	GameManager.match_started.connect(_deal_cards)
 	GameManager.state_changed.connect(_on_state)
 	GameManager.beat_started.connect(func(_b: Beat) -> void: _show_hint())
 	GameManager.beat_resolved.connect(func(_b: Beat) -> void: _show_hint())
 	GameManager.teams_changed.connect(_hear_answers)
+	GameManager.teams_changed.connect(_show_hint)
 	GameManager.toast.connect(_show_toast)
 	GameManager.quick_test_changed.connect(func(_on: bool) -> void: _label_tools())
 	GameManager.shout.connect(_shout_word)
 	Sfx.muted_changed.connect(func(_m: bool) -> void: _label_tools())
 	_on_state(GameManager.state)
+
+
+## One card for each team. Teams can come and go between matches.
+func _deal_cards() -> void:
+	for c in _cards.get_children():
+		if c is TeamCard:
+			c.free()
+	for i in GameManager.teams.size():
+		_cards.add_child(TeamCard.new(i, stage))
 
 
 func _layer() -> Control:
@@ -94,13 +116,20 @@ func _build_shouts() -> void:
 	_toast.visible = false
 
 
-## Mute and Quick test sit on the hint line, right of the hints.
+## The main button sits above the cards. Everything else shares the line below them.
 func _build_tools() -> void:
-	_quick = UiKit.button(_root, "", Rect2(1476, 1044, 200, 32), UiKit.NIGHT, Color.WHITE, 19)
+	_next = UiKit.button(_root, "", Rect2(1512, 846, 340, 66), UiKit.BERRY, Color.WHITE, 34)
+	_next.pressed.connect(_do_key.bind(KEY_SPACE))
+	_extras = Control.new()
+	_extras.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_extras)
+	_full = UiKit.button(_root, "Full screen", Rect2(1512, 1044, 164, 32), UiKit.NIGHT, Color.WHITE, 19)
+	_full.pressed.connect(_do_key.bind(KEY_F11))
+	_quick = UiKit.button(_root, "", Rect2(1300, 1044, 200, 32), UiKit.NIGHT, Color.WHITE, 19)
 	_quick.pressed.connect(func() -> void: GameManager.set_quick_test(not GameManager.quick_test))
 	_mute = UiKit.button(_root, "", Rect2(1688, 1044, 164, 32), UiKit.NIGHT, Color.WHITE, 19)
 	_mute.pressed.connect(Sfx.toggle_mute)
-	for b: Button in [_quick, _mute]:
+	for b: Button in [_quick, _mute, _full]:
 		UiKit.slim(b)
 	_label_tools()
 
@@ -124,8 +153,9 @@ func _on_state(state: GameManager.State) -> void:
 		_setup = null
 	_cards.visible = state not in [S.TITLE, S.SETUP_PLAYERS, S.INTRO, S.GAME_OVER]
 	_banner.visible = state in [S.ROLL_AND_MOVE, S.NEXT_TURN]
-	_quick.visible = state == S.TITLE or GameManager.quick_test # not during a real match, where a stray click would matter
+	_quick.visible = (state == S.TITLE and not OS.has_feature("web")) or GameManager.quick_test # not during a real match, where a stray click would matter
 	_mute.visible = state != S.SETUP_PLAYERS
+	_full.visible = state != S.SETUP_PLAYERS
 	_results.visible = false
 	_show_hint()
 	match state:
@@ -141,7 +171,7 @@ func _on_state(state: GameManager.State) -> void:
 			stop_shout()
 			Sfx.play("reveal")
 			var right := GameManager.right_answers()
-			Sfx.play("cheer_big" if right >= 4 else ("cheer_small" if right > 0 else "aww"), 1.0, -4.0)
+			Sfx.play("cheer_big" if right >= ceili(GameManager.teams.size() * 0.8) else ("cheer_small" if right > 0 else "aww"), 1.0, -4.0)
 		S.ROLL_AND_MOVE:
 			_say("Double dice!" if MatchRules.dice_count(GameManager.is_final_round(), GameManager.news) == 2 else "Here we go!")
 		S.NEXT_TURN:
@@ -159,17 +189,39 @@ func _hear_answers() -> void:
 
 
 func _show_hint() -> void:
-	_hint.text = HINTS.get(GameManager.state, "")
-	if GameManager.is_waiting():
-		match GameManager.beat.kind:
-			"camera":
-				_hint.text = "Y: they did it     N: not quite     U: undo this round"
-			"scavenger":
-				_hint.text = "Press the winning team's number, 1 to 5     N: nobody found it"
-			_:
-				_hint.text = "Press a team's number, 1 to 5, or click its card     U: undo this round"
-	elif GameManager.state == GameManager.State.NEWS_FLASH and GameManager.beat:
-		_hint.text = "Space: speed up"
+	var state := GameManager.state
+	var S := GameManager.State
+	var asking := GameManager.is_waiting()
+	_next.visible = NEXT.has(state) and GameManager.beat == null and (state != S.HOST_INPUT_LOCK or GameManager.all_answered())
+	_next.text = NEXT.get(state, "")
+	_next.size.x = 340.0
+	var extras: Dictionary = EXTRAS.get(state, {}).duplicate()
+	_hint.text = ""
+	if asking:
+		extras.erase(KEY_SPACE)
+		if GameManager.beat.ask == Beat.Ask.TEAM:
+			_hint.text = "Click a team, or press its number"
+	elif state == S.NEWS_FLASH and GameManager.beat:
+		extras[KEY_SPACE] = "Space: speed up"
+	elif state == S.HOST_INPUT_LOCK and GameManager.cursor >= 0:
+		_hint.text = "Click an answer for %s, or type A to D" % GameManager.teams[GameManager.cursor].name
+	elif state == S.ROUND_QUIZ and GameManager.timer_seconds <= 0.0:
+		extras.erase(KEY_T)
+	_lay_out_extras(extras)
+
+
+func _lay_out_extras(extras: Dictionary) -> void:
+	for old in _extras.get_children():
+		old.queue_free()
+	var x := HudLayout.SIDE
+	if _hint.text:
+		x += UiKit.body(800).get_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 28
+	for key: Key in extras:
+		var wide := UiKit.DISPLAY.get_string_size(extras[key], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 44
+		var b := UiKit.button(_extras, extras[key], Rect2(x, 1044, wide, 32), UiKit.NIGHT, Color.WHITE, 19)
+		UiKit.slim(b)
+		b.pressed.connect(_do_key.bind(key))
+		x += wide + 12
 
 
 func _say(text: String) -> void:
@@ -235,63 +287,67 @@ func _show_toast(text: String) -> void:
 # ---------------------------------------------------------------- host keys
 func _unhandled_key_input(event: InputEvent) -> void:
 	var e := event as InputEventKey
-	if not e.pressed or e.echo or e.ctrl_pressed or e.alt_pressed:
-		return
+	if e.pressed and not e.echo and not e.ctrl_pressed and not e.alt_pressed and _do_key(e.keycode):
+		get_viewport().set_input_as_handled()
+
+
+## What a key does, whether it was typed or its button was clicked. Returns false if it does nothing now.
+func _do_key(key: Key) -> bool:
 	var state := GameManager.state
 	var S := GameManager.State
-	if e.keycode == KEY_F11:
+	if key == KEY_F11:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif e.keycode == KEY_F9:
+	elif key == KEY_F9:
 		GameManager.set_quick_test(not GameManager.quick_test)
-	elif e.keycode == KEY_M:
+	elif key == KEY_M:
 		Sfx.toggle_mute()
 	elif state in [S.TITLE, S.SETUP_PLAYERS, S.GAME_OVER]:
-		return
-	elif GameManager.is_waiting() and _choose_for_event(e):
+		return false
+	elif GameManager.is_waiting() and _choose_for_event(key):
 		pass
-	elif e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+	elif key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		GameManager.advance()
-	elif state == S.HOST_INPUT_LOCK and _choice_of(e, 4) >= 0:
-		GameManager.type_answer(_choice_of(e, 4))
-	elif state == S.HOST_INPUT_LOCK and e.keycode in [KEY_X, KEY_0, KEY_KP_0]:
+	elif state == S.HOST_INPUT_LOCK and _choice_of(key, 4) >= 0:
+		GameManager.type_answer(_choice_of(key, 4))
+	elif state == S.HOST_INPUT_LOCK and key in [KEY_X, KEY_0, KEY_KP_0]:
 		GameManager.type_answer(TeamState.NO_ANSWER)
-	elif state == S.CHOOSE_PATH and _choice_of(e, 2) >= 0:
-		GameManager.choose_route(GameManager.cursor, _choice_of(e, 2))
-	elif e.keycode in [KEY_BACKSPACE, KEY_U]:
+	elif state == S.CHOOSE_PATH and _choice_of(key, 2) >= 0:
+		GameManager.choose_route(GameManager.cursor, _choice_of(key, 2))
+	elif key in [KEY_BACKSPACE, KEY_U]:
 		GameManager.undo()
-	elif e.keycode in [KEY_LEFT, KEY_RIGHT]:
-		var step := 1 if e.keycode == KEY_RIGHT else -1
+	elif key in [KEY_LEFT, KEY_RIGHT]:
+		var step := 1 if key == KEY_RIGHT else -1
 		GameManager.select_team(posmod(maxi(GameManager.cursor, 0) + step, GameManager.teams.size()))
-	elif e.keycode == KEY_T:
+	elif key == KEY_T:
 		GameManager.toggle_timer()
-	elif e.keycode == KEY_N:
+	elif key == KEY_N:
 		GameManager.swap_question()
 	else:
-		return
-	get_viewport().set_input_as_handled()
+		return false
+	return true
 
 
-## Y or N judges a dare. 1 to 5 picks a team. Returns false for any other key.
-func _choose_for_event(e: InputEventKey) -> bool:
+## Y or N judges a dare. A number picks a team. Returns false for any other key.
+func _choose_for_event(key: Key) -> bool:
 	if GameManager.beat.ask == Beat.Ask.JUDGE:
-		if e.keycode not in [KEY_Y, KEY_N]:
+		if key not in [KEY_Y, KEY_N]:
 			return false
-		GameManager.choose(1 if e.keycode == KEY_Y else 0)
+		GameManager.choose(1 if key == KEY_Y else 0)
 		return true
-	if e.keycode == KEY_N and GameManager.beat.kind == "scavenger":
+	if key == KEY_N and GameManager.beat.kind == "scavenger":
 		GameManager.choose(-1)
 		return true
 	for first: int in [KEY_1, KEY_KP_1]:
-		if e.keycode >= first and e.keycode < first + GameManager.teams.size():
-			GameManager.choose(e.keycode - first)
+		if key >= first and key < first + GameManager.teams.size():
+			GameManager.choose(key - first)
 			return true
 	return false
 
 
 ## A to D, 1 to 4 or the number pad, as 0 to 3. Returns -1 for any other key.
-func _choice_of(e: InputEventKey, count: int) -> int:
+func _choice_of(key: Key, count: int) -> int:
 	for first: int in [KEY_A, KEY_1, KEY_KP_1]:
-		if e.keycode >= first and e.keycode < first + count:
-			return e.keycode - first
+		if key >= first and key < first + count:
+			return key - first
 	return -1

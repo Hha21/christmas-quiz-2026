@@ -239,6 +239,8 @@ func _puddle(at: Vector3) -> void:
 	m.emission_enabled = true
 	m.emission = TOFFEE * 0.35
 	m.roughness = 0.15
+	if Island.in_browser_style:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED # there is no moon to light it
 	shape.material = m
 	blob.mesh = shape
 	s.add_child(blob)
@@ -781,7 +783,7 @@ func on_state(state: GameManager.State) -> void:
 		S.REVEAL_ANSWER:
 			for i in s.tokens.size():
 				s.tokens[i].act("cheer" if GameManager.teams[i].pick == GameManager.question.correct_index else "sad")
-			if GameManager.news == "power_cut" and GameManager.right_answers() >= Events.LIGHTS_NEEDED:
+			if GameManager.news == "power_cut" and GameManager.right_answers() >= Events.lights_needed(GameManager.teams.size()):
 				Sfx.play("lights_on")
 				s.island.light_up(s.life.great_tree(), 2.5)
 		S.NEXT_TURN:

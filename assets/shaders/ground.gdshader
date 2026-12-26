@@ -1,5 +1,9 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#else
 render_mode ambient_light_disabled;
+#endif
 #include "res://assets/shaders/world_light.gdshaderinc"
 
 uniform sampler2D colour_map : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
@@ -33,7 +37,7 @@ void fragment() {
 	float ledge = smoothstep(0.86, 0.97, shelf + (geo.y - 0.42) * 0.55 + (broad.b - 0.55) * 0.5);
 	rock = mix(rock, vec3(0.62, 0.72, 0.92), ledge * 0.75);
 	vec3 bumped = normalize(geo + vec3(columns.b - 0.5, (rough.b - 0.5) * 0.7, fine.a - 0.5) * 1.5 * (1.0 - ledge));
-	ALBEDO = mix(c.rgb, rock, steep);
+	ALBEDO = mix(paint(c.rgb), rock, steep);
 	vec3 normal = normalize(mix(n, bumped, steep));
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
 	ROUGHNESS = 0.85;
@@ -52,4 +56,7 @@ void fragment() {
 	float near = smoothstep(75.0, 20.0, distance(CAMERA_POSITION_WORLD, world));
 	float sparkle = glint * smoothstep(0.24, 0.05, length(spot)) * snow * step(0.52, g.a) * near;
 	EMISSION = ALBEDO * light + sparkle * (sky_tint * 0.9 + lamp * 1.2);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = on_screen(EMISSION + ALBEDO * moonlight(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)));
+#endif
 }

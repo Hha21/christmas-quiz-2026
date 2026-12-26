@@ -3,3 +3,5 @@
 /android/
 __pycache__/
 *.blend1
+# your own teams, kept off GitHub
+/data/teams.json

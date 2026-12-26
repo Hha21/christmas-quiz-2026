@@ -21,7 +21,7 @@ func open() -> void:
 	title.add_theme_constant_override("outline_size", 36)
 	title.add_theme_color_override("font_outline_color", UiKit.NIGHT)
 	UiKit.fit(title, "%s %s!" % [names, "win" if won.size() > 1 else "wins"], 130, 60)
-	var table := UiKit.panel(self, Rect2(1090, 60, 770, 830), UiKit.box(UiKit.CREAM, 34))
+	var table := UiKit.panel(self, Rect2(1090, 60 + (5 - teams.size()) * 79, 770, 40 + teams.size() * 158), UiKit.box(UiKit.CREAM, 34))
 	for r in order.size():
 		var t := teams[order[r]]
 		var y := 24.0 + r * 158
@@ -34,7 +34,9 @@ func open() -> void:
 		UiKit.label(table, t.place, Rect2(286, y + 82, 230, 44), 30, ink)
 		UiKit.label(table, "%d right" % t.correct, Rect2(516, y + 14, 210, 66), 42, ink, UiKit.DISPLAY, HORIZONTAL_ALIGNMENT_RIGHT)
 		UiKit.label(table, TeamCard.to_go(t.tile), Rect2(516, y + 82, 210, 44), 30, ink, null, HORIZONTAL_ALIGNMENT_RIGHT)
-	UiKit.button(self, "Play again", Rect2(1090, 912, 470, 100), UiKit.BERRY, Color.WHITE, 48).pressed.connect(GameManager.open_setup)
-	UiKit.button(self, "Quit", Rect2(1580, 912, 280, 100), UiKit.CREAM, UiKit.INK, 48).pressed.connect(get_tree().quit)
+	var web := OS.has_feature("web") # a browser tab has nothing to quit to
+	UiKit.button(self, "Play again", Rect2(1090, 912, 770 if web else 470, 100), UiKit.BERRY, Color.WHITE, 48).pressed.connect(GameManager.open_setup)
+	if not web:
+		UiKit.button(self, "Quit", Rect2(1580, 912, 280, 100), UiKit.CREAM, UiKit.INK, 48).pressed.connect(get_tree().quit)
 	table.position.x = 1960
 	create_tween().tween_property(table, "position:x", 1090.0, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
