@@ -3,15 +3,38 @@
 (() => {
 	const plain = window.fetch;
 	const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+	// Connections can also go quiet without failing, so give up on one that sends nothing for ten seconds.
+	async function download(url) {
+		const stop = new AbortController();
+		let alarm;
+		const heard = () => {
+			clearTimeout(alarm);
+			alarm = setTimeout(() => stop.abort(), 10000);
+		};
+		heard();
+		try {
+			const reply = await plain(url, { signal: stop.signal });
+			if (!reply.ok) throw new Error(`${url}: ${reply.status}`);
+			const chunks = [];
+			const reader = reply.body.getReader();
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				heard();
+				chunks.push(value);
+			}
+			return new Uint8Array(await new Blob(chunks).arrayBuffer());
+		} finally {
+			clearTimeout(alarm);
+		}
+	}
 	async function piece(url) {
 		for (let attempt = 1; ; attempt++) {
 			try {
-				const reply = await plain(url);
-				if (!reply.ok) throw new Error(`${url}: ${reply.status}`);
-				return new Uint8Array(await reply.arrayBuffer());
+				return await download(url);
 			} catch (problem) {
-				if (attempt >= 8) throw problem;
-				await pause(600 * attempt);
+				if (attempt >= 25) throw problem;
+				await pause(Math.min(600 * attempt, 4000));
 			}
 		}
 	}
